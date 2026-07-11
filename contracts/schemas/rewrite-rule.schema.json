@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mcp-router.local/schemas/rewrite-rule.schema.json",
+  "title": "MCP Router Rewrite Rule",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "enabled", "priority", "match", "operations"],
+  "properties": {
+    "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "enabled": { "type": "boolean" },
+    "priority": { "type": "integer" },
+    "match": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "method": { "type": ["string", "null"] },
+        "name": { "type": ["string", "null"] }
+      }
+    },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["op", "path", "value"],
+            "properties": {
+              "op": { "const": "set" },
+              "path": { "$ref": "#/$defs/allowedPath" },
+              "value": true
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["op", "path"],
+            "properties": {
+              "op": { "const": "delete" },
+              "path": { "$ref": "#/$defs/allowedPath" }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "allowedPath": {
+      "type": "string",
+      "pattern": "^/params(?:$|/(?:_meta|arguments)(?:$|/)|/(?!_meta(?:/|$)|arguments(?:/|$))).*"
+    }
+  }
+}

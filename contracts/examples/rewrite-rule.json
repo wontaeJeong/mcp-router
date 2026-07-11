@@ -1,0 +1,21 @@
+{
+  "name": "inject-loginid",
+  "enabled": true,
+  "priority": 100,
+  "match": {
+    "method": "tools/call",
+    "name": "get_weather"
+  },
+  "operations": [
+    {
+      "op": "set",
+      "path": "/params/arguments/requester_loginid",
+      "value": "${identity.loginid}"
+    },
+    {
+      "op": "set",
+      "path": "/params/arguments/router_source",
+      "value": "mcp-router"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+.omo/
+.playwright-mcp/
+admin-bootstrap-*.png
+*.zip
+node_modules/
+dist/
+coverage/
+bin/
+*.test
+*.tsbuildinfo
+coverage.out

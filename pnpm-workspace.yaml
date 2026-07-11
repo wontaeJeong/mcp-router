@@ -1,0 +1,6 @@
+packages:
+  - apps/admin-web
+  - apps/mock-mcp
+
+allowBuilds:
+  esbuild: true

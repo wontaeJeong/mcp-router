@@ -1,0 +1,8 @@
+.git
+.omo
+.playwright-mcp
+node_modules
+**/node_modules
+**/dist
+admin-bootstrap-*.png
+*.zip

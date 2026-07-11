@@ -1,0 +1,15 @@
+{
+  "name": "mcp-router-workspace",
+  "private": true,
+  "packageManager": "pnpm@11.11.0",
+  "devDependencies": {
+    "@biomejs/biome": "2.5.3"
+  },
+  "scripts": {
+    "build": "pnpm --recursive run build",
+    "check": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build",
+    "lint": "biome check apps",
+    "test": "pnpm --recursive run test",
+    "typecheck": "pnpm --recursive run typecheck"
+  }
+}
