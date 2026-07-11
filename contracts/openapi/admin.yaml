@@ -11,6 +11,37 @@ servers:
 security:
   - adminSession: []
 paths:
+  /admin/login:
+    get:
+      security: []
+      summary: Begin administrator OIDC login
+      operationId: loginAdmin
+      responses:
+        '302':
+          description: Redirect to the configured external OIDC Provider
+  /admin/oidc/callback:
+    get:
+      security: []
+      summary: Complete administrator OIDC login
+      operationId: completeAdminLogin
+      parameters:
+        - name: state
+          in: query
+          required: true
+          schema: { type: string }
+        - name: code
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '302':
+          description: Session created and browser redirected
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/admin/me:
     get:
       summary: Get the current administrator identity
@@ -115,14 +146,14 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
     delete:
-      summary: Delete an MCP route
+      summary: Soft-disable an MCP route
       operationId: deleteRoute
       parameters:
         - $ref: '#/components/parameters/CSRFToken'
         - $ref: '#/components/parameters/Version'
       responses:
         '204':
-          description: Route removed
+          description: Route disabled
         '409':
           $ref: '#/components/responses/Conflict'
   /api/admin/routes/{id}/connection-test:
@@ -306,6 +337,12 @@ components:
         format: int64
         minimum: 1
   responses:
+    BadRequest:
+      description: Request payload or parameter is invalid
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     Unauthorized:
       description: Admin session is missing or expired
       content:
@@ -368,7 +405,14 @@ components:
           type: string
           enum: [none, static_bearer, static_headers]
         upstreamSecret:
-          type: [object, 'null']
+          oneOf:
+            - type: string
+              minLength: 1
+            - type: object
+              minProperties: 1
+              additionalProperties: { type: string }
+            - type: 'null'
+          writeOnly: true
           description: Write-only replacement. Never returned by the API.
         removeUpstreamSecret: { type: boolean, default: false }
         enabled: { type: boolean }
@@ -467,10 +511,12 @@ components:
     ConnectionTestResult:
       type: object
       additionalProperties: false
-      required: [policyAllowed, connected, latencyMs]
+      required: [policyAllowed, tcpConnected, tlsConnected, httpResponded, latencyMs, statusCode, contentType, errorCode]
       properties:
         policyAllowed: { type: boolean }
-        connected: { type: boolean }
+        tcpConnected: { type: boolean }
+        tlsConnected: { type: boolean }
+        httpResponded: { type: boolean }
         latencyMs: { type: integer, minimum: 0 }
         statusCode: { type: [integer, 'null'] }
         contentType: { type: [string, 'null'] }

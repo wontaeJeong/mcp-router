@@ -40,6 +40,7 @@ CREATE TABLE admin_sessions (
     groups JSONB NOT NULL CHECK (jsonb_typeof(groups) = 'array'),
     csrf_secret BYTEA NOT NULL,
     expires_at TIMESTAMPTZ NOT NULL,
+    absolute_expires_at TIMESTAMPTZ NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
