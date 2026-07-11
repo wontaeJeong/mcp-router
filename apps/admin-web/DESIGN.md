@@ -1,29 +1,43 @@
-# Admin Web Bootstrap Design Contract
+# MCP Router Admin Design Contract
 
-This bootstrap page is a temporary operational status surface, not the final Admin UI.
+## 0. Research Log
 
-## Intent
+- Reference: Linear-inspired dark operational tooling. Its near-black luminance stack, sparse indigo action color, technical mono metadata, and dense navigation fit a control plane without copying its brand.
+- Direction: a quiet observatory. The canvas is near-black, panels lift through luminance rather than heavy shadows, and route health is the only saturated signal. The memorable moment is the route detail workspace: configuration, rules, and preview read as one focused operational surface.
 
-- Calm, high-contrast platform tooling.
-- No decorative motion or imagery.
-- One clear status message while feature sessions build the product shell.
+## 1. Foundations
 
-## Tokens
+- Canvas: `--canvas`; panels: `--panel`, `--surface`, `--surface-hover`; all colors are CSS variables declared in `styles.css`.
+- Accent is reserved for primary actions and active navigation. Status colors are semantic only.
+- Spacing uses `--space-1` through `--space-8` on a 4px base. Radius uses `--radius-sm`, `--radius-md`, and `--radius-pill`.
+- Type uses `ui-sans-serif` for interface text and `ui-monospace` for identifiers, URLs, pointers, and JSON. Type scale: `--text-xs` through `--text-2xl`.
 
-- Background: `#101820`
-- Primary text: `#eef4f8`
-- Secondary text: `#a9bac7`
-- Accent: `#71d7c6`
-- Content width: `680px`
-- Body line height: `1.7`
+## 2. Layout
 
-## Accessibility
+- Desktop has a fixed left rail and a single scrollable workspace. Mobile turns the rail into a compact top navigation and stacks all split panes.
+- Content uses a 1200px reading boundary, compact toolbars, and low-contrast separators. Tables collapse to labeled rows at narrow widths.
 
-- Semantic `main`, heading hierarchy, and readable text contrast are mandatory.
-- The page remains usable at 320 CSS pixels without horizontal scrolling.
-- Future interactive elements require visible keyboard focus.
+## 3. Interaction And Motion
 
-## Accepted debt
+- Buttons and rows transition only `background-color`, `border-color`, `color`, `opacity`, and `transform` over `--motion-fast`.
+- Focus uses the visible `--focus-ring`; all controls retain native semantic elements and labels.
+- `prefers-reduced-motion` removes transitions.
 
-- Final navigation, density, components, states, and responsive dashboard layout belong to Session C.
-- Session C must replace this temporary contract with the researched product design system before feature UI work.
+## 4. Accessibility Constraints
+
+- Minimum 44px touch targets for top-level navigation and primary actions.
+- Status always has text in addition to color. Errors are announced with `role="alert"`.
+- Drawers use `aside` with a labelled heading; sensitive values are never rendered.
+
+## 5. Reusable Primitives
+
+- `Button`: primary, quiet, danger, and loading states.
+- `Panel`: default and recessed variants for grouped operations.
+- `Field`: label, hint, input, invalid state.
+- `Status`: enabled, disabled, success, warning, and failure text states.
+- `DataState`: loading, error, and empty data states.
+
+## 6. Accepted Debt
+
+- The current OpenAPI contract models `upstreamSecret` as an open object. The UI submits `{ bearerToken }` or `{ headers }` as a write-only value; integration must align Session B's parser and document these variants explicitly before release.
+- No icon package is a dependency; compact text labels are used instead of decorative icons.
