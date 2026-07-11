@@ -4,16 +4,10 @@ import (
 	"context"
 	"net/http"
 
-	"mcp-router/apps/router/internal/identity"
 	"mcp-router/apps/router/internal/routing"
 )
 
-type Request struct {
-	HTTPRequest *http.Request
-	Identity    identity.Identity
-	Route       routing.Route
-	RequestID   string
-}
+type Request = routing.ForwardRequest
 
 // Forwarder preserves the inbound HTTP/MCP transport semantics while applying
 // Router-owned authentication, rewrite, and upstream security policy.

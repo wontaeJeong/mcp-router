@@ -43,6 +43,8 @@ type Request struct {
 type Result struct {
 	Body         []byte
 	MatchedRules []string
+	Operations   []RewriteOperation
+	Warnings     []string
 }
 
 type Engine interface {
