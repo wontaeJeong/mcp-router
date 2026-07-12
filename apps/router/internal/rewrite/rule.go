@@ -11,8 +11,9 @@ import (
 type OperationType string
 
 const (
-	OperationSet    OperationType = "set"
-	OperationDelete OperationType = "delete"
+	OperationSet         OperationType = "set"
+	OperationDelete      OperationType = "delete"
+	OperationReplaceBody OperationType = "replace_body"
 )
 
 type RewriteOperation struct {

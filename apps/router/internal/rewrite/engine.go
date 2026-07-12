@@ -57,7 +57,7 @@ func preview(request Request, rules []RewriteRule, maxBodyBytes int) (Result, er
 	if !ok {
 		return Result{}, ErrMalformedJSON
 	}
-	candidate, err := cloneDocument(document)
+	candidate, err := cloneValue(value)
 	if err != nil {
 		return Result{}, ErrMalformedJSON
 	}
@@ -73,9 +73,11 @@ func preview(request Request, rules []RewriteRule, maxBodyBytes int) (Result, er
 			return Result{}, err
 		}
 		for _, operation := range rule.Operations {
-			if err := applyOperation(candidate, operation, templates); err != nil {
+			updated, err := applyOperation(candidate, operation, templates)
+			if err != nil {
 				return Result{}, err
 			}
+			candidate = updated
 			result.Operations = append(result.Operations, operation)
 		}
 		result.MatchedRules = append(result.MatchedRules, rule.ID)
@@ -86,6 +88,9 @@ func preview(request Request, rules []RewriteRule, maxBodyBytes int) (Result, er
 	body, err := json.Marshal(candidate)
 	if err != nil {
 		return Result{}, ErrMalformedJSON
+	}
+	if len(body) > maxBodyBytes {
+		return Result{}, ErrBodyTooLarge
 	}
 	result.Body = body
 	return result, nil
@@ -120,45 +125,52 @@ func matches(rule RewriteRule, request Request, document map[string]any) bool {
 	return rule.MatchName == "" || rule.MatchName == name
 }
 
-func cloneDocument(document map[string]any) (map[string]any, error) {
-	body, err := json.Marshal(document)
+func cloneValue(value any) (any, error) {
+	body, err := json.Marshal(value)
 	if err != nil {
 		return nil, err
 	}
-	value, err := decodeJSON(body)
+	cloned, err := decodeJSON(body)
 	if err != nil {
 		return nil, err
 	}
-	candidate, ok := value.(map[string]any)
-	if !ok {
-		return nil, ErrMalformedJSON
-	}
-	return candidate, nil
+	return cloned, nil
 }
 
 func templatesFor(request Request, document map[string]any) templateValues {
 	return templateValues{
-		subject: request.Identity.Subject, loginID: request.Identity.LoginID, issuer: request.Identity.Issuer,
-		groups: request.Identity.Groups, requestID: document["id"], route: request.Route.Slug, traceID: request.RequestID,
+		subject: request.Identity.Subject, issuer: request.Identity.Issuer, audience: request.Identity.Audience,
+		loginID: request.Identity.LoginID, username: request.Identity.Username, email: request.Identity.Email,
+		groups: request.Identity.Groups, roles: request.Identity.Roles, claims: request.Identity.Claims,
+		requestID: document["id"], route: request.Route.Slug, traceID: request.RequestID,
 	}
 }
 
-func applyOperation(document map[string]any, operation RewriteOperation, templates templateValues) error {
-	path, err := parsePath(operation.Path)
-	if err != nil {
-		return err
-	}
+func applyOperation(document any, operation RewriteOperation, templates templateValues) (any, error) {
 	if operation.Op == OperationDelete {
-		_, err := deleteValue(document, path)
-		return err
+		path, err := parsePath(operation.Path)
+		if err != nil {
+			return nil, err
+		}
+		return deleteValue(document, path)
 	}
 	value, err := decodeJSON(operation.Value)
 	if err != nil {
-		return ErrInvalidTemplate
+		return nil, ErrInvalidTemplate
 	}
 	expanded, err := templates.expand(value)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	if operation.Op == OperationReplaceBody {
+		if _, ok := expanded.(map[string]any); !ok {
+			return nil, ErrInvalidTemplate
+		}
+		return expanded, nil
+	}
+	path, err := parsePath(operation.Path)
+	if err != nil {
+		return nil, err
 	}
 	return setValue(document, path, expanded)
 }

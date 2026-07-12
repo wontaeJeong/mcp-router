@@ -4,15 +4,15 @@ import (
 	"strconv"
 )
 
-func setValue(root map[string]any, path []string, value any) error {
-	var current any = root
+func setValue(root any, path []string, value any) (any, error) {
+	current := root
 	for index, token := range path {
 		last := index == len(path)-1
 		switch container := current.(type) {
 		case map[string]any:
 			if last {
 				container[token] = value
-				return nil
+				return root, nil
 			}
 			next, ok := container[token]
 			if !ok {
@@ -23,18 +23,18 @@ func setValue(root map[string]any, path []string, value any) error {
 		case []any:
 			arrayIndex, err := arrayIndex(token, len(container))
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if last {
 				container[arrayIndex] = value
-				return nil
+				return root, nil
 			}
 			current = container[arrayIndex]
 		default:
-			return ErrMutationConflict
+			return nil, ErrMutationConflict
 		}
 	}
-	return ErrMutationConflict
+	return nil, ErrMutationConflict
 }
 
 func deleteValue(current any, path []string) (any, error) {
