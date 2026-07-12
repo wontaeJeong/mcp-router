@@ -168,15 +168,7 @@ func marshalOperations(operations []rewrite.RewriteOperation) ([]byte, error) {
 }
 
 func validOperation(operation rewrite.RewriteOperation) bool {
-	if operation.Op != rewrite.OperationSet && operation.Op != rewrite.OperationDelete {
-		return false
-	}
-	if operation.Path != "/params" {
-		if len(operation.Path) <= len("/params/") || operation.Path[:len("/params/")] != "/params/" {
-			return false
-		}
-	}
-	return operation.Op != rewrite.OperationSet || len(operation.Value) > 0
+	return admin.ValidateRewriteOperation(operation) == nil
 }
 
 func unmarshalOperations(encoded []byte) ([]rewrite.RewriteOperation, error) {
