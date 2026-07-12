@@ -21,7 +21,7 @@ func (handler *HTTPHandler) preview(writer http.ResponseWriter, request *http.Re
 		writeProblem(writer, request, http.StatusBadRequest, "invalid_request")
 		return
 	}
-	result, err := handler.dependencies.Preview.Preview(request.Context(), PreviewRequest{RouteID: routeID, Identity: preview.IdentityValue(), Body: preview.Body})
+	result, err := handler.dependencies.Preview.Preview(request.Context(), PreviewRequest{RouteID: routeID, Identity: handler.dependencies.RewriteContext.Project(preview.IdentityValue()), Body: preview.Body})
 	if err != nil {
 		writeRepositoryProblem(writer, request, err)
 		return
@@ -39,10 +39,15 @@ type previewRequest struct {
 	Body     json.RawMessage `json:"body"`
 }
 type previewIdentity struct {
-	Subject string   `json:"sub"`
-	LoginID string   `json:"loginid"`
-	Issuer  string   `json:"issuer"`
-	Groups  []string `json:"groups"`
+	Subject  string         `json:"sub"`
+	LoginID  string         `json:"loginid"`
+	Issuer   string         `json:"issuer"`
+	Audience any            `json:"audience"`
+	Username string         `json:"username"`
+	Email    string         `json:"email"`
+	Groups   []string       `json:"groups"`
+	Roles    []string       `json:"roles"`
+	Claims   map[string]any `json:"claims"`
 }
 
 func decodePreview(request *http.Request) (previewRequest, error) {
@@ -57,7 +62,7 @@ func decodePreview(request *http.Request) (previewRequest, error) {
 	return body, nil
 }
 func (request previewRequest) IdentityValue() identity.Identity {
-	return identity.Identity{Subject: request.Identity.Subject, LoginID: request.Identity.LoginID, Issuer: request.Identity.Issuer, Groups: request.Identity.Groups}
+	return identity.Identity{Subject: request.Identity.Subject, LoginID: request.Identity.LoginID, Issuer: request.Identity.Issuer, Audience: request.Identity.Audience, Username: request.Identity.Username, Email: request.Identity.Email, Groups: request.Identity.Groups, Roles: request.Identity.Roles, Claims: request.Identity.Claims}
 }
 
 type previewResponse struct {

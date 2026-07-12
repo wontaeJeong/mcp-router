@@ -109,24 +109,6 @@ func (previewer *RewritePreviewer) Preview(ctx context.Context, request PreviewR
 	if err != nil {
 		return PreviewResult{}, fmt.Errorf("preview rewrite: %w", err)
 	}
-	rules, err := previewer.rules.ListByRouteID(ctx, request.RouteID)
-	if err != nil {
-		return PreviewResult{}, fmt.Errorf("list preview rules: %w", err)
-	}
-	operations := matchingOperations(rules, result.MatchedRules)
 	return PreviewResult{MatchedRules: result.MatchedRules, Before: append(json.RawMessage(nil), request.Body...),
-		After: append(json.RawMessage(nil), result.Body...), Operations: operations, Warnings: []string{}}, nil
-}
-
-func matchingOperations(rules []RewriteRule, matched []string) []rewrite.RewriteOperation {
-	operations := make([]rewrite.RewriteOperation, 0)
-	for _, rule := range rules {
-		for _, match := range matched {
-			if rule.ID == match || rule.Name == match {
-				operations = append(operations, rule.Operations...)
-				break
-			}
-		}
-	}
-	return operations
+		After: append(json.RawMessage(nil), result.Body...), Operations: result.Operations, Warnings: []string{}}, nil
 }

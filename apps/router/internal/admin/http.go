@@ -16,15 +16,16 @@ import (
 )
 
 type HTTPDependencies struct {
-	OIDC       OIDCClient
-	OIDCConfig OIDCConfig
-	States     *StateStore
-	Sessions   *session.Manager
-	Routes     RouteRepository
-	Rules      RewriteRuleRepository
-	Audit      audit.Repository
-	Connection ConnectionTester
-	Preview    Previewer
+	OIDC           OIDCClient
+	OIDCConfig     OIDCConfig
+	States         *StateStore
+	Sessions       *session.Manager
+	Routes         RouteRepository
+	Rules          RewriteRuleRepository
+	Audit          audit.Repository
+	Connection     ConnectionTester
+	Preview        Previewer
+	RewriteContext RewriteContext
 }
 
 type HTTPHandler struct{ dependencies HTTPDependencies }
@@ -33,6 +34,9 @@ func NewHTTPHandler(dependencies HTTPDependencies) (*HTTPHandler, error) {
 	if dependencies.OIDC == nil || !dependencies.OIDCConfig.Valid() || dependencies.States == nil || dependencies.Sessions == nil ||
 		dependencies.Routes == nil || dependencies.Rules == nil || dependencies.Audit == nil || dependencies.Connection == nil || dependencies.Preview == nil {
 		return nil, ErrMissingAdapter
+	}
+	if dependencies.RewriteContext == nil {
+		dependencies.RewriteContext = NewRewriteContext(nil, nil, false)
 	}
 	return &HTTPHandler{dependencies: dependencies}, nil
 }
@@ -43,6 +47,7 @@ func (handler *HTTPHandler) Router() http.Handler {
 	router.Get("/admin/oidc/callback", handler.callback)
 	router.Route("/api/admin", func(api chi.Router) {
 		api.Get("/me", handler.me)
+		api.Get("/rewrite-context-schema", handler.rewriteContextSchema)
 		api.Post("/logout", handler.logout)
 		api.Get("/routes", handler.listRoutes)
 		api.Post("/routes", handler.createRoute)

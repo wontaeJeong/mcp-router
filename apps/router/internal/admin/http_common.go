@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 
+	"mcp-router/apps/router/internal/rewrite"
 	"mcp-router/apps/router/internal/routing"
 )
 
@@ -29,6 +30,8 @@ func writeRepositoryProblem(writer http.ResponseWriter, request *http.Request, e
 		writeProblem(writer, request, http.StatusNotFound, "not_found")
 	case errors.Is(err, ErrInvalidRule), errors.Is(err, ErrInvalidPage), errors.Is(err, ErrInvalidRequest):
 		writeProblem(writer, request, http.StatusBadRequest, "invalid_request")
+	case errors.Is(err, rewrite.ErrInvalidTemplate):
+		writeProblem(writer, request, http.StatusUnprocessableEntity, "invalid_rewrite_input")
 	default:
 		writeProblem(writer, request, http.StatusInternalServerError, "internal_error")
 	}
