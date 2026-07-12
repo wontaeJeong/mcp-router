@@ -22,8 +22,8 @@ export function RewriteWorkspace({
       <header>
         <h2 id="rewrite-heading">Request rewrite</h2>
         <p className="muted">
-          Declarative set/delete operations on allowlisted JSON Pointer paths
-          only.
+          Declarative set, delete, and replace-body operations. The server
+          remains authoritative for rewrite validation.
         </p>
       </header>
       <Panel title="Rewrite rules">

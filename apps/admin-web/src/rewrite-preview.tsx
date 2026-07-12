@@ -15,6 +15,11 @@ const identitySchema = z.object({
   loginid: z.string(),
   issuer: z.string(),
   groups: z.array(z.string()),
+  audience: z.string().default(""),
+  username: z.string().default(""),
+  email: z.string().default(""),
+  roles: z.array(z.string()).default([]),
+  claims: z.record(z.string(), z.unknown()).default({}),
 });
 const bodySchema = z.record(z.string(), z.unknown());
 
@@ -32,6 +37,8 @@ export function RewritePreview({
         loginid: identity.loginId,
         issuer: "https://issuer.example",
         groups: identity.groups,
+        roles: [],
+        claims: {},
       },
       null,
       2,
@@ -74,6 +81,10 @@ export function RewritePreview({
     <Panel title="Rewrite preview">
       <div className="preview-layout">
         <div className="preview-inputs">
+          <p className="preview-notice">
+            Sample identity only. It is not production identity data and no
+            token is used.
+          </p>
           <label>
             Identity sample
             <textarea
@@ -107,8 +118,12 @@ export function RewritePreview({
         ) : (
           <div className="preview-result">
             <section>
-              <h3>Transformed JSON</h3>
+              <h3>After</h3>
               <pre>{JSON.stringify(result.after, null, 2)}</pre>
+            </section>
+            <section>
+              <h3>Before</h3>
+              <pre>{JSON.stringify(result.before, null, 2)}</pre>
             </section>
             <section>
               <h3>Matched rules</h3>
@@ -128,10 +143,6 @@ export function RewritePreview({
               <h3>Warnings</h3>
               <p>{result.warnings.join(", ") || "None"}</p>
             </section>
-            <details>
-              <summary>Original result</summary>
-              <pre>{JSON.stringify(result.before, null, 2)}</pre>
-            </details>
           </div>
         )}
       </div>

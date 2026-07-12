@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { type AdminIdentity, adminApi } from "./api";
@@ -8,7 +8,7 @@ import {
   operationFromDraft,
   RuleOperation,
 } from "./rule-operation";
-import { Button, ErrorMessage, Panel } from "./ui";
+import { Button, DataState, ErrorMessage, Panel } from "./ui";
 
 export function RuleBuilder({
   identity,
@@ -26,6 +26,11 @@ export function RuleBuilder({
     initialOperation(),
   ]);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const schema = useQuery({
+    queryKey: ["rewrite-context-schema"],
+    queryFn: adminApi.getRewriteContextSchema,
+    retry: false,
+  });
   const create = useMutation({
     mutationFn: () =>
       adminApi.createRule(
@@ -106,8 +111,20 @@ export function RuleBuilder({
               current.filter((item) => item.id !== operation.id),
             )
           }
+          schema={schema.data?.entries ?? []}
         />
       ))}
+      {schema.isPending ? (
+        <DataState title="Loading allowed OIDC claims" />
+      ) : null}
+      {schema.error instanceof Error ? (
+        <ErrorMessage error={schema.error} />
+      ) : null}
+      {schema.data?.entries.length === 0 ? (
+        <p className="hint">
+          No allowed OIDC claims are available for this environment.
+        </p>
+      ) : null}
       <div className="actions">
         <Button
           onClick={() =>
