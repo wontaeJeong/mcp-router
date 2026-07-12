@@ -36,7 +36,8 @@ Bootstrap endpoints:
 - Mock MCP health: `http://localhost:3000/healthz`
 - Mock MCP Streamable HTTP: `http://localhost:3000/mcp`
 
-The Router `/mcp/{slug}` handler intentionally returns 501 until the Integration Session wires Session A and B implementations.
+The Router mounts `ANY /mcp/{slug}` and routes through the resolver/forwarder path.
+Locally seeded routes (for example `mock`) therefore require a valid MCP ID token and a configured upstream route.
 
 ## Compose skeleton
 

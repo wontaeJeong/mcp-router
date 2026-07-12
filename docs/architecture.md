@@ -2,7 +2,7 @@
 
 ## Purpose
 
-MCP Router is a control plane and data plane for Remote MCP endpoints. The data plane authenticates a pre-issued OIDC ID token, resolves `/mcp/{slug}`, optionally rewrites a JSON-RPC request body, and transparently reverse proxies the HTTP exchange. The control plane provides an OIDC-authenticated Admin API and Web UI backed by PostgreSQL.
+MCP Router is a control plane and data plane for Remote MCP endpoints. The data plane authenticates a pre-issued OIDC ID token, resolves `/{mcp_name}/mcp`, optionally rewrites a JSON-RPC request body, and transparently reverse proxies the HTTP exchange. The control plane provides an OIDC-authenticated Admin API and Web UI backed by PostgreSQL.
 
 ## System context
 
@@ -10,7 +10,7 @@ MCP Router is a control plane and data plane for Remote MCP endpoints. The data 
 MCP client
   | Authorization: Bearer <id_token>
   v
-Router /mcp/{slug}
+Router /{mcp_name}/mcp
   | request id -> header scrub -> token validation -> route lookup
   | -> SSRF policy -> request rewrite -> trusted headers -> upstream auth
   v
@@ -27,7 +27,7 @@ The Router is not an MCP Authorization Server and does not implement MCP OAuth d
 The integration composition root wires this exact order:
 
 1. Generate a request ID and remove every inbound `X-MCP-Router-*` identity header.
-2. Parse `/mcp/{slug}` without adding a path suffix to the stored upstream URL.
+2. Parse `/{mcp_name}/mcp` without adding a path suffix to the stored upstream URL.
 3. Extract and validate the bearer ID token through `authn.TokenValidator`.
 4. Resolve the route. Missing routes return 404; disabled routes return 503.
 5. Parse and validate the upstream URL through the shared `security.UpstreamPolicy`.

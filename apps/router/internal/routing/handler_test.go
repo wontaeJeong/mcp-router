@@ -21,7 +21,7 @@ func TestHandler_returnsNotFound_when_routeIsMissing(t *testing.T) {
 	response := httptest.NewRecorder()
 
 	// When
-	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/mcp/missing", nil))
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/missing/mcp", nil))
 
 	// Then
 	if response.Code != http.StatusNotFound {
@@ -39,7 +39,7 @@ func TestHandler_returnsServiceUnavailable_when_routeIsDisabled(t *testing.T) {
 	response := httptest.NewRecorder()
 
 	// When
-	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/mcp/disabled", nil))
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/disabled/mcp", nil))
 
 	// Then
 	if response.Code != http.StatusServiceUnavailable {
@@ -63,7 +63,7 @@ func TestHandler_forwardsResolvedRoute_when_routeIsEnabled(t *testing.T) {
 	response := httptest.NewRecorder()
 
 	// When
-	request := httptest.NewRequest(http.MethodDelete, "/mcp/example?cursor=next", nil)
+	request := httptest.NewRequest(http.MethodDelete, "/example/mcp?cursor=next", nil)
 	request = request.WithContext(identity.WithContext(request.Context(), &identity.Identity{Subject: "subject"}))
 	handler.ServeHTTP(response, request)
 
@@ -86,7 +86,7 @@ func TestHandler_returnsBadGateway_when_resolverFails(t *testing.T) {
 	response := httptest.NewRecorder()
 
 	// When
-	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/mcp/example", nil))
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/example/mcp", nil))
 
 	// Then
 	if response.Code != http.StatusBadGateway {

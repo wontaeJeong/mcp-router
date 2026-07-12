@@ -74,7 +74,7 @@ func isLocalIssuer(issuer *url.URL) bool {
 	if address, err := netip.ParseAddr(host); err == nil {
 		return address.IsLoopback()
 	}
-	return host == "localhost" || (host != "" && !strings.Contains(host, "."))
+	return host == "localhost" || strings.HasSuffix(host, ".localhost") || (host != "" && !strings.Contains(host, "."))
 }
 
 func commaSeparated(value string) []string {

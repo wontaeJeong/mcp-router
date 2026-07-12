@@ -2,7 +2,11 @@ import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import express from "express";
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+} from "express";
 import { z } from "zod";
 
 const MASKED_AUTHORIZATION = "[REDACTED]";
@@ -37,8 +41,8 @@ type CreateAppOptions = {
 };
 
 export function createApp(options: CreateAppOptions = {}) {
-  const app = createMcpExpressApp();
-  app.use((request, _response, next) => {
+  const app = createMcpExpressApp({ host: "0.0.0.0" });
+  app.use((request: Request, _response: Response, next: NextFunction) => {
     observeRequest(
       request.method,
       request.path,
@@ -49,24 +53,50 @@ export function createApp(options: CreateAppOptions = {}) {
   });
   app.use(express.json({ limit: "2mb" }));
 
-  app.get("/healthz", (_request, response) => {
+  app.get("/healthz", (_request: Request, response: Response) => {
     response.status(200).type("text/plain").send("ok\n");
   });
-  app.get("/readyz", (_request, response) => {
+  app.get("/readyz", (_request: Request, response: Response) => {
     response.status(200).type("text/plain").send("ready\n");
   });
-  app.all("/mcp", async (request, response) => {
-    const server = createMcpServer();
-    const transport = new StreamableHTTPServerTransport({
-      sessionIdGenerator: undefined,
-    });
+  app.all(
+    "/mcp",
+    async (request: Request, response: Response, next: NextFunction) => {
+      const server = createMcpServer();
+      const transport = new StreamableHTTPServerTransport({
+        sessionIdGenerator: undefined,
+      });
 
-    response.once("close", () => {
-      void server.close();
-    });
-    await server.connect(transport);
-    await transport.handleRequest(request, response, request.body);
-  });
+      response.once("close", () => {
+        void server.close();
+      });
+
+      try {
+        await server.connect(transport);
+        await transport.handleRequest(request, response, request.body);
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  app.use(
+    (
+      error: unknown,
+      _request: Request,
+      response: Response,
+      _next: NextFunction,
+    ) => {
+      console.error("mock-mcp request failed", error);
+      if (!response.headersSent) {
+        response.status(500).json({
+          jsonrpc: "2.0",
+          error: { code: -32603, message: "Internal server error" },
+          id: null,
+        });
+      }
+    },
+  );
 
   return app;
 }

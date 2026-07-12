@@ -61,7 +61,7 @@ export function RouteDetailPage({
             Routes
           </Link>
           <h1>{current.displayName}</h1>
-          <code>/mcp/{current.slug}</code>
+          <code>/{current.mcpName}/mcp</code>
         </div>
         <div className="actions">
           <Button onClick={() => test.mutate()} disabled={test.isPending}>
@@ -75,7 +75,8 @@ export function RouteDetailPage({
       {test.data === undefined ? null : (
         <Panel title="Connection test">
           <p>
-            {test.data.connected ? "Connected" : "Connection failed"}; policy{" "}
+            {test.data.httpResponded ? "Connected" : "Connection failed"}
+            {"; policy "}
             {test.data.policyAllowed ? "allowed" : "blocked"};{" "}
             {test.data.latencyMs}ms.
           </p>

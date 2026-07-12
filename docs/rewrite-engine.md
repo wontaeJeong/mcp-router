@@ -4,7 +4,7 @@
 
 The engine rewrites request bodies only. It evaluates POST requests with a JSON media type and leaves GET, DELETE, streaming responses, and non-JSON bodies untouched. The default maximum buffered request body is 2 MiB.
 
-Rules match a route plus optional exact JSON-RPC `method` and `params.name`. A null matcher is a wildcard. Enabled rules are sorted by ascending priority and stable rule ID; operations run in that order, so a larger priority value has final precedence.
+Rules match a route plus optional exact JSON-RPC `method` and `params.name`. A null matcher is a wildcard. Enabled rules are sorted by ascending priority, created-at timestamp, and stable rule ID; operations run in that order, so a larger priority value has final precedence.
 
 ## Operations
 
@@ -48,12 +48,11 @@ ${identity.sub}
 ${identity.loginid}
 ${identity.issuer}
 ${identity.groups}
-${request.id}
-${request.route}
 ${request.request_id}
+${request.mcp_name}
 ```
 
-An exact template may preserve its native JSON type; for example, `${identity.groups}` becomes an array and `${request.id}` retains the request ID type. Interpolation inside a larger string is allowed only for scalar templates. Unknown templates and attempts to interpolate groups into a string are rejected.
+An exact template may preserve its native JSON type; for example, `${identity.groups}` becomes an array. Interpolation inside a larger string is allowed only for scalar templates. Unknown templates and attempts to interpolate groups into a string are rejected.
 
 The engine executes no JavaScript, Lua, jq, shell, regex replacement language, network call, or filesystem access.
 

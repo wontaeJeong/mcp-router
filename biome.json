@@ -1,7 +1,7 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.5.3/schema.json",
   "files": {
-    "includes": ["apps/**/*.ts", "apps/**/*.tsx", "apps/**/*.json"]
+    "includes": ["apps/**/*.ts", "apps/**/*.tsx", "apps/**/*.json", "!apps/admin-web/src/api/generated.ts"]
   },
   "formatter": {
     "enabled": true,

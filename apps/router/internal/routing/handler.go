@@ -19,7 +19,7 @@ func NewHandler(resolver Resolver, forwarder Forwarder) http.Handler {
 }
 
 func (handler handler) ServeHTTP(response http.ResponseWriter, request *http.Request) {
-	slug, ok := slugFromPath(request.URL.Path)
+	slug, ok := mcpNameFromPath(request.URL.Path)
 	if !ok {
 		http.NotFound(response, request)
 		return
@@ -47,11 +47,10 @@ func (handler handler) ServeHTTP(response http.ResponseWriter, request *http.Req
 	})
 }
 
-func slugFromPath(path string) (string, bool) {
-	const prefix = "/mcp/"
-	if !strings.HasPrefix(path, prefix) {
+func mcpNameFromPath(path string) (string, bool) {
+	parts := strings.Split(strings.TrimPrefix(path, "/"), "/")
+	if len(parts) != 2 || parts[0] == "" || parts[1] != "mcp" {
 		return "", false
 	}
-	slug := strings.TrimPrefix(path, prefix)
-	return slug, slug != "" && !strings.Contains(slug, "/")
+	return parts[0], true
 }

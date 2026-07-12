@@ -42,7 +42,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /api/admin/me:
+  /api/v1/me:
     get:
       summary: Get the current administrator identity
       operationId: getAdminIdentity
@@ -57,7 +57,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /api/admin/logout:
+  /api/v1/logout:
     post:
       summary: End the current administrator session
       operationId: logoutAdmin
@@ -70,7 +70,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /api/admin/routes:
+  /api/v1/mcps:
     get:
       summary: List MCP routes
       operationId: listRoutes
@@ -110,7 +110,7 @@ paths:
                 $ref: '#/components/schemas/Route'
         '409':
           $ref: '#/components/responses/Conflict'
-  /api/admin/routes/{id}:
+  /api/v1/mcps/{id}:
     parameters:
       - $ref: '#/components/parameters/RouteID'
     get:
@@ -156,7 +156,7 @@ paths:
           description: Route disabled
         '409':
           $ref: '#/components/responses/Conflict'
-  /api/admin/routes/{id}/connection-test:
+  /api/v1/mcps/{id}/connection-test:
     parameters:
       - $ref: '#/components/parameters/RouteID'
     post:
@@ -173,7 +173,7 @@ paths:
                 $ref: '#/components/schemas/ConnectionTestResult'
         '404':
           $ref: '#/components/responses/NotFound'
-  /api/admin/routes/{id}/rewrite-rules:
+  /api/v1/mcps/{id}/rewrite-rules:
     parameters:
       - $ref: '#/components/parameters/RouteID'
     get:
@@ -210,7 +210,7 @@ paths:
                 $ref: '#/components/schemas/RewriteRule'
         '404':
           $ref: '#/components/responses/NotFound'
-  /api/admin/routes/{id}/rewrite-rules/{ruleId}:
+  /api/v1/mcps/{id}/rewrite-rules/{ruleId}:
     parameters:
       - $ref: '#/components/parameters/RouteID'
       - $ref: '#/components/parameters/RuleID'
@@ -245,7 +245,7 @@ paths:
           description: Rewrite rule deleted
         '409':
           $ref: '#/components/responses/Conflict'
-  /api/admin/routes/{id}/rewrite-preview:
+  /api/v1/mcps/{id}/rewrite-preview:
     parameters:
       - $ref: '#/components/parameters/RouteID'
     post:
@@ -268,7 +268,7 @@ paths:
                 $ref: '#/components/schemas/RewritePreviewResult'
         '404':
           $ref: '#/components/responses/NotFound'
-  /api/admin/audit-events:
+  /api/v1/audit-events:
     get:
       summary: List audit events
       operationId: listAuditEvents
@@ -393,11 +393,11 @@ components:
     RouteWrite:
       type: object
       additionalProperties: false
-      required: [slug, displayName, description, upstreamUrl, upstreamAuthMode, enabled, requestTimeoutMs, version]
+      required: [mcpName, displayName, description, upstreamUrl, upstreamAuthMode, enabled, requestTimeoutMs, version]
       properties:
-        slug:
+        mcpName:
           type: string
-          pattern: '^[a-z][a-z0-9-]{1,62}$'
+          pattern: '^[a-z][a-z0-9-]{0,62}$'
         displayName: { type: string, minLength: 1, maxLength: 200 }
         description: { type: string }
         upstreamUrl: { type: string, format: uri }

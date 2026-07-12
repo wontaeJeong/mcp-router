@@ -33,7 +33,7 @@ func routeListQuery(request *http.Request) (RouteListQuery, error) {
 }
 
 type routeWriteRequest struct {
-	Slug                 string                   `json:"slug"`
+	MCPName              string                   `json:"mcpName"`
 	DisplayName          string                   `json:"displayName"`
 	Description          string                   `json:"description"`
 	UpstreamURL          string                   `json:"upstreamUrl"`
@@ -50,7 +50,7 @@ func decodeRouteWrite(request *http.Request) (RouteWrite, error) {
 	if err := decodeJSON(request, &body); err != nil {
 		return RouteWrite{}, err
 	}
-	return RouteWrite{Slug: body.Slug, DisplayName: body.DisplayName, Description: body.Description,
+	return RouteWrite{Slug: body.MCPName, DisplayName: body.DisplayName, Description: body.Description,
 		UpstreamURL: body.UpstreamURL, UpstreamAuthMode: body.UpstreamAuthMode, UpstreamSecret: body.UpstreamSecret,
 		RemoveUpstreamSecret: body.RemoveUpstreamSecret, Enabled: body.Enabled,
 		RequestTimeout: time.Duration(body.RequestTimeoutMS) * time.Millisecond, Version: body.Version}, nil
@@ -58,7 +58,7 @@ func decodeRouteWrite(request *http.Request) (RouteWrite, error) {
 
 type routeResponse struct {
 	ID               string                   `json:"id"`
-	Slug             string                   `json:"slug"`
+	MCPName          string                   `json:"mcpName"`
 	DisplayName      string                   `json:"displayName"`
 	Description      string                   `json:"description"`
 	UpstreamURL      string                   `json:"upstreamUrl"`
@@ -88,7 +88,7 @@ type connectionResponse struct {
 }
 
 func mapRoute(route Route) routeResponse {
-	return routeResponse{ID: route.ID, Slug: route.Slug, DisplayName: route.DisplayName, Description: route.Description,
+	return routeResponse{ID: route.ID, MCPName: route.Slug, DisplayName: route.DisplayName, Description: route.Description,
 		UpstreamURL: route.UpstreamURL, UpstreamAuthMode: route.UpstreamAuthMode, SecretConfigured: route.SecretConfigured,
 		Enabled: route.Enabled, RequestTimeoutMS: route.RequestTimeout.Milliseconds(), Version: route.Version,
 		CreatedAt: route.CreatedAt, UpdatedAt: route.UpdatedAt}

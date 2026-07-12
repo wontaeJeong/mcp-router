@@ -64,7 +64,7 @@ func preview(request Request, rules []RewriteRule, maxBodyBytes int) (Result, er
 	orderedRules := append([]RewriteRule(nil), rules...)
 	slices.SortFunc(orderedRules, compareRules)
 	result := Result{Body: request.Body, MatchedRules: []string{}, Operations: []RewriteOperation{}, Warnings: []string{}}
-	templates := templatesFor(request, document)
+	templates := templatesFor(request)
 	for _, rule := range orderedRules {
 		if !matches(rule, request, document) {
 			continue
@@ -136,10 +136,10 @@ func cloneDocument(document map[string]any) (map[string]any, error) {
 	return candidate, nil
 }
 
-func templatesFor(request Request, document map[string]any) templateValues {
+func templatesFor(request Request) templateValues {
 	return templateValues{
 		subject: request.Identity.Subject, loginID: request.Identity.LoginID, issuer: request.Identity.Issuer,
-		groups: request.Identity.Groups, requestID: document["id"], route: request.Route.Slug, traceID: request.RequestID,
+		groups: request.Identity.Groups, route: request.Route.Slug, traceID: request.RequestID,
 	}
 }
 

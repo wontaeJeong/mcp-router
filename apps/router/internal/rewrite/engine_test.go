@@ -23,7 +23,7 @@ func TestEngine_Rewrite_injects_identity_for_toolsCall(t *testing.T) {
 		ID: "inject", Enabled: true, MatchMethod: "tools/call", MatchName: "weather",
 		Operations: []RewriteOperation{
 			{Op: OperationSet, Path: "/params/_meta/subject", Value: json.RawMessage(`"${identity.sub}"`)},
-			{Op: OperationSet, Path: "/params/arguments/request", Value: json.RawMessage(`"route=${request.route}, id=${request.request_id}"`)},
+			{Op: OperationSet, Path: "/params/arguments/request", Value: json.RawMessage(`"route=${request.mcp_name}, id=${request.request_id}"`)},
 		},
 	}}})
 	request := rewriteRequest(`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"weather","arguments":{}}}`)
@@ -141,7 +141,7 @@ func TestPreview_preserves_exact_template_types_and_rejects_invalid_templates(t 
 	request := rewriteRequest(`{"id":99,"params":{}}`)
 	rules := []RewriteRule{{ID: "templates", Enabled: true, Operations: []RewriteOperation{
 		{Op: OperationSet, Path: "/params/groups", Value: json.RawMessage(`"${identity.groups}"`)},
-		{Op: OperationSet, Path: "/params/id", Value: json.RawMessage(`"${request.id}"`)},
+		{Op: OperationSet, Path: "/params/id", Value: json.RawMessage(`"${request.mcp_name}"`)},
 		{Op: OperationSet, Path: "/params/login", Value: json.RawMessage(`"user=${identity.loginid}"`)},
 	}}}
 
@@ -159,7 +159,7 @@ func TestPreview_preserves_exact_template_types_and_rejects_invalid_templates(t 
 	if got := params["groups"].([]any); len(got) != 2 || got[0] != "group-a" {
 		t.Fatalf("groups = %#v", got)
 	}
-	if got := params["id"].(json.Number); got.String() != "99" {
+	if got := params["id"].(string); got != "example" {
 		t.Fatalf("id = %#v", got)
 	}
 	if params["login"] != "user=login-1" {

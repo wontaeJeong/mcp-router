@@ -41,6 +41,21 @@ func TestValidateRouteWrite_rejects_secret_exposure_url_shapes(t *testing.T) {
 	}
 }
 
+func TestValidMCPName_rejects_reserved_names_and_accepts_one_character_name(t *testing.T) {
+	// Given
+	reserved := []string{"admin", "api", "healthz", "readyz", "metrics", "debug", "static", "assets", "v1", ".well-known"}
+
+	// When / Then
+	for _, value := range reserved {
+		if validMCPName(value) {
+			t.Fatalf("reserved MCP name %q was accepted", value)
+		}
+	}
+	if !validMCPName("m") {
+		t.Fatal("one-character MCP name was rejected")
+	}
+}
+
 func TestNormalizeRouteUpdate_clears_or_requires_compatible_secret(t *testing.T) {
 	// Given
 	previous := Route{UpstreamAuthMode: routing.UpstreamAuthStaticBearer, SecretConfigured: true}

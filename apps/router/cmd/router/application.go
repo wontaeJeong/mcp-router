@@ -80,7 +80,7 @@ func composeApplication(ctx context.Context, config runtimeConfig, policy *secur
 	router.Get("/readyz", readyHandler(pool))
 	adminAPI := adminPolicyHTTPClient(adminHandler.Router(), policy.HTTPClient(10*time.Second))
 	mountAdmin(router, adminAPI, adminAPI, adminUI)
-	router.Handle("/mcp/{slug}", authn.Middleware(validator)(routing.NewHandler(routes, forwarder)))
+	router.Handle("/{mcpName}/mcp", authn.Middleware(validator)(routing.NewHandler(routes, forwarder)))
 	return application{handler: router, close: pool.Close}, nil
 }
 

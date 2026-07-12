@@ -48,7 +48,7 @@ func validateTemplateString(value string) error {
 
 func knownTemplate(name string) bool {
 	switch name {
-	case "identity.sub", "identity.loginid", "identity.issuer", "identity.groups", "request.id", "request.route", "request.request_id":
+	case "identity.sub", "identity.loginid", "identity.issuer", "identity.groups", "request.mcp_name", "request.request_id":
 		return true
 	}
 	return false
@@ -59,7 +59,6 @@ type templateValues struct {
 	loginID   string
 	issuer    string
 	groups    []string
-	requestID any
 	route     string
 	traceID   string
 }
@@ -133,9 +132,7 @@ func (values templateValues) value(name string) (any, error) {
 			groups[index] = group
 		}
 		return groups, nil
-	case "request.id":
-		return values.requestID, nil
-	case "request.route":
+	case "request.mcp_name":
 		return values.route, nil
 	case "request.request_id":
 		return values.traceID, nil

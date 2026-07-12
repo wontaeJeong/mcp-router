@@ -140,7 +140,10 @@
     {
       "username": "dev-admin",
       "enabled": true,
+      "email": "dev-admin@example.com",
       "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "Admin",
       "credentials": [
         {
           "type": "password",
@@ -155,7 +158,10 @@
     {
       "username": "dev-user",
       "enabled": true,
+      "email": "dev-user@example.com",
       "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "User",
       "credentials": [
         {
           "type": "password",

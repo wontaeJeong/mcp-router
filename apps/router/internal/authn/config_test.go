@@ -56,7 +56,7 @@ func TestParseConfig_rejects_unsupported_algorithm(t *testing.T) {
 	}
 }
 
-func TestParseConfig_allowsHTTPIssuer_onlyForLocalHost(t *testing.T) {
+func TestParseConfig_allowsHTTPIssuer_onlyForLocalHostAndLocalDomain(t *testing.T) {
 	// Given
 	environment := map[string]string{
 		"OIDC_ISSUER": "http://keycloak:8080/realms/local", "OIDC_ALLOWED_AUDIENCES": "mcp-client",
@@ -66,6 +66,8 @@ func TestParseConfig_allowsHTTPIssuer_onlyForLocalHost(t *testing.T) {
 
 	// When
 	config, localErr := ParseConfig(func(name string) string { return environment[name] })
+	environment["OIDC_ISSUER"] = "http://keycloak.localhost:8180/realms/local"
+	configLocalDomain, localDomainErr := ParseConfig(func(name string) string { return environment[name] })
 	environment["OIDC_ISSUER"] = "http://issuer.example/realms/production"
 	_, productionErr := ParseConfig(func(name string) string { return environment[name] })
 
@@ -75,5 +77,8 @@ func TestParseConfig_allowsHTTPIssuer_onlyForLocalHost(t *testing.T) {
 	}
 	if localErr != nil || config.Issuer != "http://keycloak:8080/realms/local" {
 		t.Fatalf("local config = %#v, error = %v", config, localErr)
+	}
+	if localDomainErr != nil || configLocalDomain.Issuer != "http://keycloak.localhost:8180/realms/local" {
+		t.Fatalf("local-domain config = %#v, error = %v", configLocalDomain, localDomainErr)
 	}
 }

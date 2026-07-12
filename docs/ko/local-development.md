@@ -36,7 +36,8 @@ npx --yes pnpm@11.11.0 --filter @mcp-router/mock-mcp dev
 - Mock MCP health: `http://localhost:3000/healthz`
 - Mock MCP Streamable HTTP: `http://localhost:3000/mcp`
 
-Router `/mcp/{slug}` handler는 Integration Session이 Session A와 B 구현을 연결할 때까지 의도적으로 501을 반환합니다.
+Router는 `ANY /mcp/{slug}`를 마운트하고 resolver/forwarder 경로로 라우팅합니다.
+로컬 시드 라우트(예: `mock`)는 유효한 MCP ID 토큰과 설정된 업스트림 라우트가 있을 때 동작합니다.
 
 ## Compose 셸
 

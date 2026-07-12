@@ -2,7 +2,7 @@
 
 ## 목적
 
-MCP Router는 Remote MCP endpoint의 control plane과 data plane입니다. data plane은 사전 발급된 OIDC ID token을 인증하고, `/mcp/{slug}`를 해석하며, 선택적으로 JSON-RPC 요청 본문을 재작성하고, HTTP 교환을 투명하게 reverse proxy합니다. control plane은 PostgreSQL을 기반으로 하는 OIDC 인증 Admin API 및 Web UI를 제공합니다.
+MCP Router는 Remote MCP endpoint의 control plane과 data plane입니다. data plane은 사전 발급된 OIDC ID token을 인증하고, `/{mcp_name}/mcp`를 해석하며, 선택적으로 JSON-RPC 요청 본문을 재작성하고, HTTP 교환을 투명하게 reverse proxy합니다. control plane은 PostgreSQL을 기반으로 하는 OIDC 인증 Admin API 및 Web UI를 제공합니다.
 
 ## 시스템 컨텍스트
 
@@ -10,7 +10,7 @@ MCP Router는 Remote MCP endpoint의 control plane과 data plane입니다. data 
 MCP client
   | Authorization: Bearer <id_token>
   v
-Router /mcp/{slug}
+Router /{mcp_name}/mcp
   | request id -> header scrub -> token validation -> route lookup
   | -> SSRF policy -> request rewrite -> trusted headers -> upstream auth
   v
@@ -27,7 +27,7 @@ Router는 MCP Authorization Server가 아니며 MCP OAuth discovery나 token iss
 통합 composition root는 정확히 다음 순서를 연결합니다.
 
 1. request ID를 생성하고 인바운드 `X-MCP-Router-*` identity header를 모두 제거합니다.
-2. 저장된 업스트림 URL에 path suffix를 추가하지 않고 `/mcp/{slug}`를 파싱합니다.
+2. 저장된 업스트림 URL에 path suffix를 추가하지 않고 `/{mcp_name}/mcp`를 파싱합니다.
 3. `authn.TokenValidator`로 bearer ID token을 추출하고 검증합니다.
 4. route를 해석합니다. 누락된 route는 404를, 비활성 route는 503을 반환합니다.
 5. 공유 `security.UpstreamPolicy`로 업스트림 URL을 파싱하고 검증합니다.

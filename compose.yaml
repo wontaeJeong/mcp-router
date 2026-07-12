@@ -81,6 +81,8 @@ services:
       ADMIN_COOKIE_SECURE: ${ADMIN_COOKIE_SECURE:?set ADMIN_COOKIE_SECURE}
       MCP_ROUTER_SECRET_KEY: ${MCP_ROUTER_SECRET_KEY:?set MCP_ROUTER_SECRET_KEY}
       ALLOW_PRIVATE_UPSTREAMS: ${ALLOW_PRIVATE_UPSTREAMS:?set ALLOW_PRIVATE_UPSTREAMS}
+      MCP_ROUTER_ADMIN_WEB_URL: http://admin-web:8080/admin
+      MCP_ROUTER_LOCAL_PROFILE: true
       MCP_ROUTER_MAX_BODY_BYTES: ${MCP_ROUTER_MAX_BODY_BYTES:?set MCP_ROUTER_MAX_BODY_BYTES}
     ports:
       - "127.0.0.1:8080:8080"
@@ -92,6 +94,8 @@ services:
       keycloak:
         condition: service_healthy
       mock-mcp:
+        condition: service_healthy
+      admin-web:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8080/readyz"]
@@ -106,13 +110,8 @@ services:
       dockerfile: apps/admin-web/Dockerfile
     profiles: [dev, production-like]
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:8081:8080"
-    depends_on:
-      router:
-        condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8080/admin/"]
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8080/admin/index.html"]
       interval: 5s
       timeout: 3s
       retries: 20

@@ -2,7 +2,7 @@ import type { AdminApi, AuditEventPage, Route, RoutePage } from "./types";
 
 const route: Route = {
   id: "b1234567-89ab-4cde-8123-456789abcdef",
-  slug: "operations",
+  mcpName: "operations",
   displayName: "Operations MCP",
   description: "Production operations tooling",
   upstreamUrl: "https://mcp.example.net",
@@ -49,7 +49,9 @@ export const mockAdminApi: AdminApi = {
   deleteRoute: async () => undefined,
   testConnection: async () => ({
     policyAllowed: true,
-    connected: true,
+    tcpConnected: true,
+    tlsConnected: true,
+    httpResponded: true,
     latencyMs: 42,
     statusCode: 200,
     contentType: "application/json",

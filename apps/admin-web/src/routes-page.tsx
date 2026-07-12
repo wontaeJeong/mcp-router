@@ -38,7 +38,7 @@ export function RoutesPage({ identity }: { readonly identity: AdminIdentity }) {
   });
   const visible =
     routes.data?.items.filter((route) =>
-      `${route.slug} ${route.displayName} ${route.upstreamUrl}`
+      `${route.mcpName} ${route.displayName} ${route.upstreamUrl}`
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
     ) ?? [];
@@ -146,7 +146,7 @@ function RouteRow({
       adminApi.updateRoute(
         route.id,
         {
-          slug: route.slug,
+          mcpName: route.mcpName,
           displayName: route.displayName,
           description: route.description,
           upstreamUrl: route.upstreamUrl,
@@ -171,13 +171,13 @@ function RouteRow({
         <Link to={`/routes/${route.id}`}>
           <strong>{route.displayName}</strong>
         </Link>
-        <code>{route.slug}</code>
+        <code>{route.mcpName}</code>
       </div>
       <code
         data-label="Public endpoint"
-        title={`${window.location.origin}/mcp/${route.slug}`}
+        title={`${window.location.origin}/${route.mcpName}/mcp`}
       >
-        {window.location.origin}/mcp/{route.slug}
+        {window.location.origin}/{route.mcpName}/mcp
       </code>
       <code data-label="Upstream URL" title={route.upstreamUrl}>
         {route.upstreamUrl}
@@ -207,7 +207,8 @@ function RouteRow({
       </div>
       {test.data === undefined ? null : (
         <small>
-          {test.data.connected ? "Connected" : "Failed"} · {test.data.latencyMs}
+          {test.data.httpResponded ? "Connected" : "Failed"} ·{" "}
+          {test.data.latencyMs}
           ms
         </small>
       )}

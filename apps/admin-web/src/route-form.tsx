@@ -5,7 +5,7 @@ import { ApiError, type Route, type RouteWrite } from "./api";
 import { Button, ErrorMessage, Panel } from "./ui";
 
 const routeSchema = z.object({
-  slug: z.string().regex(/^[a-z][a-z0-9-]{1,62}$/),
+  mcpName: z.string().regex(/^[a-z][a-z0-9-]{0,62}$/),
   displayName: z.string().min(1).max(200),
   description: z.string(),
   upstreamUrl: z.url(),
@@ -17,7 +17,7 @@ type FormValues = z.infer<typeof routeSchema>;
 function initialValues(route?: Route): FormValues {
   return route === undefined
     ? {
-        slug: "",
+        mcpName: "",
         displayName: "",
         description: "",
         upstreamUrl: "https://",
@@ -50,17 +50,16 @@ export function RouteForm({
       return;
     }
     const secret = formData.get("secret");
-    let upstreamSecret: Readonly<Record<string, unknown>> | undefined;
+    let upstreamSecret: string | Readonly<Record<string, string>> | undefined;
     if (secretAction === "replace") {
       if (typeof secret !== "string" || secret.trim() === "") {
         setErrors(["Enter the replacement secret."]);
         return;
       }
-      if (authMode === "static_bearer")
-        upstreamSecret = { bearerToken: secret };
+      if (authMode === "static_bearer") upstreamSecret = secret;
       if (authMode === "static_headers") {
         try {
-          upstreamSecret = { headers: headersSchema.parse(JSON.parse(secret)) };
+          upstreamSecret = headersSchema.parse(JSON.parse(secret));
         } catch (error) {
           setErrors([
             error instanceof Error
@@ -89,12 +88,12 @@ export function RouteForm({
     <Panel title={route === undefined ? "Create route" : "Edit route"}>
       <form action={submit} className="form-grid">
         <label>
-          Slug
+          MCP name
           <input
             required
-            name="slug"
-            defaultValue={values.slug}
-            pattern="[a-z][a-z0-9\\-]{1,62}"
+            name="mcpName"
+            defaultValue={values.mcpName}
+            pattern="[a-z][a-z0-9\\-]{0,62}"
           />
         </label>
         <label>

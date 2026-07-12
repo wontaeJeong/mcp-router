@@ -28,7 +28,7 @@ func TestHTTPHandler_admin_can_login_and_create_route(t *testing.T) {
 		t.Fatalf("callback cookies = %d, want 1", len(cookies))
 	}
 
-	meRequest := httptest.NewRequest(http.MethodGet, "http://router.test/api/admin/me", nil)
+	meRequest := httptest.NewRequest(http.MethodGet, "http://router.test/api/v1/me", nil)
 	meRequest.AddCookie(cookies[0])
 	me := httptest.NewRecorder()
 	handler.Router().ServeHTTP(me, meRequest)
@@ -41,8 +41,8 @@ func TestHTTPHandler_admin_can_login_and_create_route(t *testing.T) {
 	}
 
 	// When
-	body := `{"slug":"weather","displayName":"Weather","description":"","upstreamUrl":"https://example.test/mcp","upstreamAuthMode":"static_bearer","upstreamSecret":"secret","enabled":true,"requestTimeoutMs":1000,"version":0}`
-	create := httptest.NewRequest(http.MethodPost, "http://router.test/api/admin/routes", strings.NewReader(body))
+	body := `{"mcpName":"weather","displayName":"Weather","description":"","upstreamUrl":"https://example.test/mcp","upstreamAuthMode":"static_bearer","upstreamSecret":"secret","enabled":true,"requestTimeoutMs":1000,"version":0}`
+	create := httptest.NewRequest(http.MethodPost, "http://router.test/api/v1/mcps", strings.NewReader(body))
 	create.AddCookie(cookies[0])
 	create.Header.Set("Origin", "http://router.test")
 	create.Header.Set("X-CSRF-Token", identity.CSRFToken)
@@ -56,7 +56,7 @@ func TestHTTPHandler_admin_can_login_and_create_route(t *testing.T) {
 	if jsonContains(created.Body.Bytes(), "upstreamSecret") {
 		t.Fatal("route response exposed upstream secret")
 	}
-	badCSRF := httptest.NewRequest(http.MethodPost, "http://router.test/api/admin/routes", strings.NewReader(body))
+	badCSRF := httptest.NewRequest(http.MethodPost, "http://router.test/api/v1/mcps", strings.NewReader(body))
 	badCSRF.AddCookie(cookies[0])
 	badCSRF.Header.Set("Origin", "http://router.test")
 	badCSRF.Header.Set("X-CSRF-Token", "invalid")

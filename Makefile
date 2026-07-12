@@ -1,9 +1,10 @@
-.PHONY: bootstrap fmt lint test vet typecheck build check dev local production-like down clean logs migrate migrate-up migrate-down seed token inspector inspector-cli-list inspector-cli-call inspector-router-cli-list test-integration verify-local
+.PHONY: bootstrap fmt lint test vet typecheck build check dev local production-like down clean clean-all logs status migrate migrate-up migrate-down seed token inspector inspector-cli-list inspector-cli-call test-integration verify-local
 
 PNPM := npx --yes pnpm@11.11.0
 PRODUCTION_LIKE_COMPOSE := docker compose -f compose.yaml -f infra/local/compose/production-like.yaml
 
 bootstrap:
+	@test -f .env || cp .env.example .env
 	go mod download
 	$(PNPM) install --frozen-lockfile
 	$(PNPM) --dir infra/local/inspector install --frozen-lockfile --ignore-workspace
@@ -32,7 +33,13 @@ build:
 check: lint test vet typecheck build
 
 dev:
-	docker compose --profile dev up --build
+	docker compose --profile dev up --build --detach --wait
+	$(MAKE) seed
+	@printf '%s\n' 'Admin UI:        http://localhost:8080/admin'
+	@printf '%s\n' 'Mock MCP Router: http://localhost:8080/mock/mcp'
+	@printf '%s\n' 'Keycloak:        http://keycloak.localhost:8180'
+	@printf '%s\n' 'Health:          http://localhost:8080/healthz'
+	@printf '%s\n' 'Readiness:       http://localhost:8080/readyz'
 
 local: dev
 
@@ -43,10 +50,16 @@ down:
 	docker compose --profile dev down
 
 clean:
+	docker compose --profile dev down --remove-orphans
+
+clean-all:
 	docker compose --profile dev down --volumes --remove-orphans
 
 logs:
 	docker compose --profile dev logs -f
+
+status:
+	docker compose --profile dev ps
 
 migrate:
 	./scripts/migrate.sh up
@@ -63,17 +76,13 @@ token:
 	USER="$(USER)" ./scripts/token.sh
 
 inspector:
-	./scripts/inspector.sh http://localhost:3000/mcp --transport http
+	TOKEN="$$(USER=dev-user ./scripts/token.sh)"; ./scripts/inspector.sh http://localhost:8080/mock/mcp --transport http --header "Authorization: Bearer $$TOKEN"
 
 inspector-cli-list:
-	./scripts/inspector.sh --cli http://localhost:3000/mcp --transport http --method tools/list
+	TOKEN="$$(USER=dev-user ./scripts/token.sh)"; ./scripts/inspector.sh --cli http://localhost:8080/mock/mcp --transport http --header "Authorization: Bearer $$TOKEN" --method tools/list
 
 inspector-cli-call:
-	./scripts/inspector.sh --cli http://localhost:3000/mcp --transport http --method tools/call --tool-name get_weather --tool-arg city=Seoul --tool-arg unit=celsius
-
-# Requires Integration's /mcp/mock wiring; set MCP_ROUTER_INTEGRATION=1 deliberately.
-inspector-router-cli-list:
-	TOKEN="$$(USER=dev-user ./scripts/token.sh)"; MCP_ROUTER_INTEGRATION="$${MCP_ROUTER_INTEGRATION:-}" ./scripts/inspector-router.sh --cli http://localhost:8080/mcp/mock --transport http --header "Authorization: Bearer $$TOKEN" --method tools/list
+	TOKEN="$$(USER=dev-user ./scripts/token.sh)"; ./scripts/inspector.sh --cli http://localhost:8080/mock/mcp --transport http --header "Authorization: Bearer $$TOKEN" --method tools/call --tool-name get_weather --tool-arg city=Seoul --tool-arg unit=celsius
 
 test-integration:
 	./scripts/test-integration.sh

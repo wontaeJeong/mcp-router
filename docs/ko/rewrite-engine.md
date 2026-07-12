@@ -4,7 +4,7 @@
 
 engine은 request body만 재작성합니다. JSON media type의 POST request를 평가하고 GET, DELETE, streaming response 및 non-JSON body는 변경하지 않습니다. 기본 최대 buffered request body는 2 MiB입니다.
 
-rule은 route와 선택적인 정확한 JSON-RPC `method`, `params.name`을 기준으로 match합니다. null matcher는 wildcard입니다. enabled rule은 오름차순 priority와 stable rule ID로 정렬되고 해당 순서로 operation이 실행되므로 더 큰 priority 값이 최종 우선권을 가집니다.
+rule은 route와 선택적인 정확한 JSON-RPC `method`, `params.name`을 기준으로 match합니다. null matcher는 wildcard입니다. enabled rule은 오름차순 priority, created-at timestamp, stable rule ID로 정렬되고 해당 순서로 operation이 실행되므로 더 큰 priority 값이 최종 우선권을 가집니다.
 
 ## Operation
 
@@ -48,12 +48,11 @@ ${identity.sub}
 ${identity.loginid}
 ${identity.issuer}
 ${identity.groups}
-${request.id}
-${request.route}
 ${request.request_id}
+${request.mcp_name}
 ```
 
-정확히 하나의 template은 native JSON type을 보존할 수 있습니다. 예를 들어 `${identity.groups}`는 array가 되고 `${request.id}`는 request ID type을 유지합니다. 더 큰 string 내부의 interpolation은 scalar template에만 허용됩니다. unknown template과 groups를 string에 interpolate하려는 시도는 거부됩니다.
+정확히 하나의 template은 native JSON type을 보존할 수 있습니다. 예를 들어 `${identity.groups}`는 array가 됩니다. 더 큰 string 내부의 interpolation은 scalar template에만 허용됩니다. unknown template과 groups를 string에 interpolate하려는 시도는 거부됩니다.
 
 engine은 JavaScript, Lua, jq, shell, regex replacement language, network call 또는 filesystem access를 실행하지 않습니다.
 

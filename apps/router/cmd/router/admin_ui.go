@@ -47,6 +47,6 @@ func mountAdmin(router chi.Router, login http.Handler, callback http.Handler, ui
 	})
 	router.Get("/admin/login", login.ServeHTTP)
 	router.Get("/admin/oidc/callback", callback.ServeHTTP)
-	router.Handle("/api/admin/*", login)
+	router.Handle("/api/v1/*", login)
 	router.Handle("/admin/*", ui)
 }

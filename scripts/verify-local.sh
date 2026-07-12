@@ -19,6 +19,9 @@ require_env() {
   if [ ! -f .env ]; then
     fail '.env is required for the dev Compose profile; create it from .env.example and set its local-only values'
   fi
+  set -a
+  . ./.env
+  set +a
 }
 
 verify_compose_config() {
@@ -172,14 +175,13 @@ verify_seed_idempotency() {
   ./scripts/seed.sh >/dev/null
   ./scripts/seed.sh >/dev/null
 
-  seed_state=$(docker compose exec -T postgres sh -c '
-    psql -qtAX -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "
+  seed_state=$(docker compose exec -T postgres psql -qtAX -v ON_ERROR_STOP=1 \
+    -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "
       SELECT
-        (SELECT count(*) FROM mcp_routes WHERE slug = '\''mock'\'') || '\''|\'' ||
-        (SELECT count(*) FROM rewrite_rules WHERE name = '\''Inject local requester metadata'\'') || '\''|\'' ||
-        (SELECT slug || '\''|\'' || upstream_url || '\''|\'' || upstream_auth_mode || '\''|\'' || enabled
-         FROM mcp_routes WHERE slug = '\''mock'\'');"
-  ')
+        (SELECT count(*) FROM mcp_routes WHERE slug = 'mock') || '|' ||
+        (SELECT count(*) FROM rewrite_rules WHERE name = 'Inject local requester metadata') || '|' ||
+        (SELECT slug || '|' || upstream_url || '|' || upstream_auth_mode || '|' || enabled
+         FROM mcp_routes WHERE slug = 'mock');")
   case "$seed_state" in
     '1|1|mock|http://mock-mcp:3000/mcp|none|true') ;;
     *) fail 'second seed did not preserve the expected route and rewrite configuration' ;;

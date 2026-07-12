@@ -87,7 +87,7 @@ func TestMountAdmin_routesAPISeparately(t *testing.T) {
 
 	// When
 	response := httptest.NewRecorder()
-	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/admin/me", nil))
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/me", nil))
 
 	// Then
 	if response.Code != http.StatusAccepted {

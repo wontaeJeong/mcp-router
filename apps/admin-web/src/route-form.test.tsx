@@ -7,11 +7,11 @@ import { ConflictNotice, RouteForm } from "./route-form";
 import { route } from "./test-fixtures";
 
 describe("RouteForm", () => {
-  it("rejects an invalid slug before creating a route", async () => {
+  it("rejects an invalid MCP name before creating a route", async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
     render(<RouteForm onCancel={vi.fn()} onSave={onSave} />);
-    await user.type(screen.getByLabelText("Slug"), "Invalid slug");
+    await user.type(screen.getByLabelText("MCP name"), "Invalid name");
     await user.type(screen.getByLabelText("Display name"), "Invalid route");
     await user.clear(screen.getByLabelText("Upstream URL"));
     await user.type(
@@ -32,7 +32,7 @@ describe("RouteForm", () => {
     await user.type(screen.getByLabelText(/^Replacement secret/), "new-token");
     await user.click(screen.getByRole("button", { name: "Save route" }));
     expect(onSave).toHaveBeenCalledWith(
-      expect.objectContaining({ upstreamSecret: { bearerToken: "new-token" } }),
+      expect.objectContaining({ upstreamSecret: "new-token" }),
     );
   });
 

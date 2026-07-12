@@ -38,7 +38,7 @@ Admin session은 서버 측에 있습니다. browser에는 opaque session ID만 
 
 ## 분리 규칙
 
-- Admin session cookie는 `/mcp/{slug}`를 인증하지 않습니다.
+- Admin session cookie는 `/{mcp_name}/mcp`를 인증하지 않습니다.
 - MCP bearer token은 Admin session이 되지 않습니다.
 - token, cookie, session ID, Authorization header, full claim 및 OIDC client secret은 log나 audit data에 절대 들어가지 않습니다.
 - production에는 local username/password 경로가 없습니다. local development에서는 Keycloak test identity를 사용합니다.

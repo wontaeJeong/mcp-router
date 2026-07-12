@@ -15,12 +15,12 @@ import (
 
 var (
 	ErrInvalidRequest = errors.New("admin: invalid request")
-	slugPattern       = regexp.MustCompile(`^[a-z][a-z0-9-]{1,62}$`)
+	mcpNamePattern    = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
 	uuidPattern       = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 )
 
 func validateRouteWrite(write RouteWrite, create bool) error {
-	if !slugPattern.MatchString(write.Slug) || strings.TrimSpace(write.DisplayName) == "" || len(write.DisplayName) > 200 ||
+	if !validMCPName(write.Slug) || strings.TrimSpace(write.DisplayName) == "" || len(write.DisplayName) > 200 ||
 		write.RequestTimeout < 100*time.Millisecond || write.RequestTimeout > 5*time.Minute ||
 		(create && write.Version != 0) || (!create && write.Version < 1) {
 		return ErrInvalidRequest
@@ -53,6 +53,17 @@ func validateRouteWrite(write RouteWrite, create bool) error {
 		return ErrInvalidRequest
 	}
 	return nil
+}
+
+func validMCPName(value string) bool {
+	if !mcpNamePattern.MatchString(value) {
+		return false
+	}
+	_, reserved := map[string]struct{}{
+		"admin": {}, "api": {}, "healthz": {}, "readyz": {}, "metrics": {},
+		"debug": {}, "static": {}, "assets": {}, "v1": {}, ".well-known": {},
+	}[value]
+	return !reserved
 }
 
 func normalizeRouteUpdate(write RouteWrite, previous Route) (RouteWrite, error) {
@@ -130,7 +141,7 @@ func validTemplateValue(value json.RawMessage) bool {
 	if !strings.Contains(stringValue, "${") {
 		return true
 	}
-	allowed := map[string]struct{}{"${identity.sub}": {}, "${identity.loginid}": {}, "${identity.issuer}": {}, "${identity.groups}": {}, "${request.id}": {}, "${request.route}": {}, "${request.request_id}": {}}
+	allowed := map[string]struct{}{"${identity.sub}": {}, "${identity.loginid}": {}, "${identity.issuer}": {}, "${identity.groups}": {}, "${request.mcp_name}": {}, "${request.request_id}": {}}
 	_, ok := allowed[stringValue]
 	return ok
 }
