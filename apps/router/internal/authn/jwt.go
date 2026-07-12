@@ -32,6 +32,9 @@ type oidcClaims struct {
 	authorizedParty string
 	loginID         string
 	groups          []string
+	roles           []string
+	username        string
+	email           string
 	expiresAt       time.Time
 	notBefore       time.Time
 	issuedAt        time.Time
@@ -65,7 +68,7 @@ func parseJWT(rawToken string) (parsedJWT, error) {
 	return parsedJWT{header: header, payload: payload, signingInput: parts[0] + "." + parts[1], signature: signature}, nil
 }
 
-func parseClaims(payload []byte, loginIDClaim string, groupsClaim string) (oidcClaims, error) {
+func parseClaims(payload []byte, config Config) (oidcClaims, error) {
 	decoder := json.NewDecoder(bytes.NewReader(payload))
 	decoder.UseNumber()
 	claims := map[string]any{}
@@ -77,9 +80,10 @@ func parseClaims(payload []byte, loginIDClaim string, groupsClaim string) (oidcC
 	}
 	issuer, issuerOK := claims["iss"].(string)
 	subject, subjectOK := claims["sub"].(string)
-	loginID, loginIDOK := claims[loginIDClaim].(string)
+	loginValue, loginValueOK := claimValue(claims, config.LoginIDClaim)
+	loginID, loginIDOK := loginValue.(string)
 	audiences, err := parseAudiences(claims["aud"])
-	if err != nil || !issuerOK || !subjectOK || !loginIDOK {
+	if err != nil || !issuerOK || !subjectOK || !loginValueOK || !loginIDOK {
 		return oidcClaims{}, errors.New("missing required claims")
 	}
 	expiresAt, err := parseNumericDate(claims["exp"])
@@ -101,11 +105,32 @@ func parseClaims(payload []byte, loginIDClaim string, groupsClaim string) (oidcC
 	if err != nil {
 		return oidcClaims{}, err
 	}
-	groups, err := parseGroups(claims[groupsClaim])
+	groups, err := parseGroups(claimAt(claims, config.GroupsClaim))
 	if err != nil {
 		return oidcClaims{}, err
 	}
-	return oidcClaims{issuer: issuer, subject: subject, audiences: audiences, authorizedParty: authorizedParty, loginID: loginID, groups: groups, expiresAt: expiresAt, notBefore: notBefore, issuedAt: issuedAt, raw: claims}, nil
+	rolesPath := config.RolesClaim
+	if rolesPath == "" {
+		rolesPath = "roles"
+	}
+	roles, err := parseGroups(claimAt(claims, rolesPath))
+	if err != nil {
+		return oidcClaims{}, err
+	}
+	username, err := optionalString(claimAt(claims, "preferred_username"))
+	if err != nil {
+		return oidcClaims{}, err
+	}
+	email, err := optionalString(claimAt(claims, "email"))
+	if err != nil {
+		return oidcClaims{}, err
+	}
+	return oidcClaims{issuer: issuer, subject: subject, audiences: audiences, authorizedParty: authorizedParty, loginID: loginID, groups: groups, roles: roles, username: username, email: email, expiresAt: expiresAt, notBefore: notBefore, issuedAt: issuedAt, raw: claims}, nil
+}
+
+func claimAt(claims map[string]any, path string) any {
+	value, _ := claimValue(claims, path)
+	return value
 }
 
 func parseAudiences(value any) ([]string, error) {

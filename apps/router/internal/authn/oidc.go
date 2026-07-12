@@ -113,7 +113,7 @@ func (validator *OIDCIDTokenValidator) Validate(ctx context.Context, rawToken st
 	if err := verifyJWT(token, key); err != nil {
 		return nil, fmt.Errorf("signature: %w", ErrInvalidToken)
 	}
-	claims, err := parseClaims(token.payload, validator.config.LoginIDClaim, validator.config.GroupsClaim)
+	claims, err := parseClaims(token.payload, validator.config)
 	if err != nil {
 		return nil, fmt.Errorf("claims: %w", ErrInvalidToken)
 	}
@@ -121,11 +121,15 @@ func (validator *OIDCIDTokenValidator) Validate(ctx context.Context, rawToken st
 		return nil, fmt.Errorf("claims: %w", ErrInvalidToken)
 	}
 	return &identity.Identity{
-		Subject: claims.subject,
-		LoginID: claims.loginID,
-		Issuer:  claims.issuer,
-		Groups:  claims.groups,
-		Claims:  claims.raw,
+		Subject:  claims.subject,
+		Issuer:   claims.issuer,
+		Audience: claimAt(claims.raw, "aud"),
+		LoginID:  claims.loginID,
+		Username: claims.username,
+		Email:    claims.email,
+		Groups:   append([]string(nil), claims.groups...),
+		Roles:    append([]string(nil), claims.roles...),
+		Claims:   projectClaims(claims.raw, validator.config),
 	}, nil
 }
 
