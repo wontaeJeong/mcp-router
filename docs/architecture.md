@@ -36,6 +36,18 @@ The integration composition root wires this exact order:
 8. Inject route-owned upstream credentials after inbound credential removal.
 9. Delegate the HTTP exchange to `httputil.ReverseProxy` without response buffering.
 
+## Declarative request rewrites
+
+Rules apply only to JSON request bodies. A rule matches an exact JSON-RPC `method` and exact `params.name`; either matcher may be `null` to match any value. Enabled matching rules run in deterministic `priority ASC, ID ASC` order. A failed operation rejects the whole rewrite, leaves the original request unchanged, and prevents upstream forwarding.
+
+Each operation uses an RFC 6901 JSON Pointer `path`. `set` writes a JSON value and creates missing object parents. `delete` removes an object member when it exists, or removes an array item at a valid index. Both operations require a non-root path and may target any part of the JSON body. Pointer tokens use RFC 6901 `~0` and `~1` escaping. Array `-`, empty indexes, leading-zero indexes, and out-of-range indexes are invalid.
+
+`replace_body` is the only root operation. Its `path` must be `""`; its value must be either an object literal or an exact template that resolves to an object. It replaces the complete JSON-RPC body. The resulting request body must fit the configured maximum, 2 MiB by default, as must the inbound body. Responses are never rewritten.
+
+The Admin API provides `GET /api/admin/rewrite-context-schema` for the fixed identity and request keys plus configured non-denied custom claim keys. It requires an Admin session and returns `entries` containing only `key`, `label`, `type`, and `description`. Rule responses may report sorted, deduplicated template keys in `usedClaims`, capped at 32.
+
+`POST /api/admin/routes/{id}/rewrite-preview` requires the existing state-change protections. It accepts an Administrator-supplied sample identity and JSON object body, projects its custom claims through the same configured allow and deny policy as live OIDC requests, and invokes the shared rewrite engine. Its `before`, `after`, `matchedRules`, and operation trace describe only the supplied sample. Preview never receives a bearer token and does not call an upstream server. An unavailable projected claim produces a sanitized HTTP 422 preview error; an equivalent live request is rejected with HTTP 400 before upstream forwarding.
+
 ## Package contracts
 
 - `identity`: trusted principal produced by token validation. Claims are heterogeneous boundary data and are never logged wholesale.
