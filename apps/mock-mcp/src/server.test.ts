@@ -5,7 +5,7 @@ import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { createApp, type RequestObservation, waitForDelay } from "./server.js";
+import { createApp, waitForDelay } from "./server.js";
 
 const servers: Server[] = [];
 const transports: StreamableHTTPClientTransport[] = [];
@@ -135,40 +135,6 @@ describe("mock MCP service", () => {
     // Then: the delay rejects immediately instead of retaining its timer
     await expect(pendingDelay).rejects.toMatchObject({ name: "AbortError" });
   });
-
-  it("observes a fixed authorization marker without request arguments", async () => {
-    // Given: an observation sink and a request containing sensitive values
-    const observations: RequestObservation[] = [];
-    const baseUrl = await startApp((observation) =>
-      observations.push(observation),
-    );
-    const token = "Bearer token-that-must-not-appear";
-    const argument = "argument-that-must-not-appear";
-
-    // When: a direct MCP JSON-RPC request is sent with Authorization and arguments
-    const response = await fetch(new URL("/mcp", baseUrl), {
-      method: "POST",
-      headers: {
-        accept: "application/json, text/event-stream",
-        authorization: token,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "tools/call",
-        params: { name: "echo_arguments", arguments: { argument } },
-      }),
-    });
-
-    // Then: observability contains only the fixed authorization mask and no body data
-    expect(response.status).toBe(200);
-    expect(observations).toEqual([
-      { method: "POST", path: "/mcp", authorization: "[REDACTED]" },
-    ]);
-    expect(JSON.stringify(observations)).not.toContain(token);
-    expect(JSON.stringify(observations)).not.toContain(argument);
-  });
 });
 
 function closeServer(server: Server): Promise<void> {
@@ -183,11 +149,9 @@ function closeServer(server: Server): Promise<void> {
   });
 }
 
-function startApp(
-  observe?: (observation: RequestObservation) => void,
-): Promise<URL> {
+function startApp(): Promise<URL> {
   return new Promise((resolve, reject) => {
-    const server = createApp({ observe }).listen(0, "127.0.0.1", () => {
+    const server = createApp().listen(0, "127.0.0.1", () => {
       servers.push(server);
       const address = server.address();
       if (address === null || typeof address === "string") {

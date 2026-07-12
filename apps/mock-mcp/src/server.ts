@@ -5,7 +5,6 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import express from "express";
 import { z } from "zod";
 
-const MASKED_AUTHORIZATION = "[REDACTED]";
 const TemperatureByUnit = {
   celsius: 21,
   fahrenheit: 70,
@@ -29,7 +28,12 @@ type WeatherArguments = z.infer<typeof WeatherArgumentsSchema>;
 export type RequestObservation = {
   readonly method: string;
   readonly path: string;
-  readonly authorization?: typeof MASKED_AUTHORIZATION;
+  readonly authorizationPresent: boolean;
+  readonly routerSubjectPresent: boolean;
+  readonly routerLoginIdPresent: boolean;
+  readonly routerGroupsPresent: boolean;
+  readonly routerIssuerPresent: boolean;
+  readonly routerRequestIdPresent: boolean;
 };
 
 type CreateAppOptions = {
@@ -38,13 +42,24 @@ type CreateAppOptions = {
 
 export function createApp(options: CreateAppOptions = {}) {
   const app = createMcpExpressApp();
+  let latestObservation: RequestObservation | undefined;
+  if (options.observe !== undefined) {
+    app.get("/local-test/observation", (_request, response) => {
+      if (latestObservation === undefined) {
+        response.sendStatus(404);
+        return;
+      }
+      const observation = latestObservation;
+      latestObservation = undefined;
+      response.status(200).json(observation);
+    });
+  }
   app.use((request, _response, next) => {
-    observeRequest(
-      request.method,
-      request.path,
-      request.header("authorization"),
-      options.observe,
-    );
+    if (request.path === "/mcp") {
+      const observation = observeRequest(request.method, request.path, request);
+      latestObservation = observation;
+      options.observe?.(observation);
+    }
     next();
   });
   app.use(express.json({ limit: "2mb" }));
@@ -153,17 +168,17 @@ function textResult(value: unknown): CallToolResult {
 function observeRequest(
   method: string,
   path: string,
-  authorization: string | undefined,
-  observe: ((observation: RequestObservation) => void) | undefined,
-): void {
-  if (observe === undefined) {
-    return;
-  }
-  observe({
+  request: express.Request,
+): RequestObservation {
+  return {
     method,
     path,
-    ...(authorization === undefined
-      ? {}
-      : { authorization: MASKED_AUTHORIZATION }),
-  });
+    authorizationPresent: request.header("authorization") !== undefined,
+    routerSubjectPresent: request.header("x-mcp-router-subject") !== undefined,
+    routerLoginIdPresent: request.header("x-mcp-router-loginid") !== undefined,
+    routerGroupsPresent: request.header("x-mcp-router-groups") !== undefined,
+    routerIssuerPresent: request.header("x-mcp-router-issuer") !== undefined,
+    routerRequestIdPresent:
+      request.header("x-mcp-router-request-id") !== undefined,
+  };
 }
