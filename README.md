@@ -1,5 +1,7 @@
 # MCP Router
 
+[한국어](README.ko.md)
+
 MCP Router is an authentication, routing, and declarative JSON-RPC request transformation proxy placed in front of Remote MCP servers.
 
 ## Authentication mode
