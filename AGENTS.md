@@ -10,6 +10,12 @@ Go and TypeScript monorepo for an authenticated, transparent Remote MCP reverse 
 - `docs/parallel-development.md`
 - `contracts/openapi/admin.yaml`
 
+## Documentation languages
+
+- English documents are the canonical source. Korean counterparts live under `docs/ko/` and `README.ko.md`.
+- When changing canonical documentation (`README.md`, enduring `docs/*.md`, or `docs/decisions/*.md`), update its Korean counterpart in the same change. Keep code identifiers, HTTP values, JSON fields, file paths, and security terms exact.
+- Do not translate `docs/integration-notes/`; they are time-bound handoff records.
+
 ## Commands
 
 - `make bootstrap` installs Go and TypeScript dependencies.
@@ -34,7 +40,7 @@ Go and TypeScript monorepo for an authenticated, transparent Remote MCP reverse 
 - Session B: `apps/router/internal/{admin,session,store,audit}`, `apps/router/migrations`, `contracts/openapi`.
 - Session C: `apps/admin-web`.
 - Session D: `apps/mock-mcp`, `infra/local`, `scripts`, `compose.yaml`, and local Make targets.
-- Integration Session only: `apps/router/cmd/router`, cross-module wiring/tests, final `README.md`.
+- Integration Session only: `apps/router/cmd/router`, cross-module wiring/tests, final `README.md` and `README.ko.md`.
 
 Do not edit another session's paths. Record requested shared-contract changes under `docs/integration-notes/<session>.md` for integration.
 
