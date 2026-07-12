@@ -6,7 +6,7 @@
   "scripts": {
     "build": "tsc -b && vite build",
     "dev": "vite --host 0.0.0.0",
-    "generate:api": "openapi-typescript ../../contracts/openapi/admin.yaml --immutable --empty-objects-unknown -o src/api/generated.ts",
+    "generate:api": "sh -c 'openapi-typescript ../../contracts/openapi/admin.yaml --immutable --empty-objects-unknown -o src/api/generated.ts && biome format --write src/api/generated.ts'",
     "lint": "cd ../.. && pnpm exec biome check apps/admin-web",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

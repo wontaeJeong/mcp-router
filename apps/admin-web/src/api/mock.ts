@@ -1,4 +1,10 @@
-import type { AdminApi, AuditEventPage, Route, RoutePage } from "./types";
+import type {
+  AdminApi,
+  AuditEventPage,
+  RewriteRule,
+  Route,
+  RoutePage,
+} from "./types";
 
 const route: Route = {
   id: "b1234567-89ab-4cde-8123-456789abcdef",
@@ -16,6 +22,23 @@ const route: Route = {
   updatedAt: "2026-01-02T00:00:00Z",
 };
 const routes: RoutePage = { items: [route], nextCursor: null };
+const rewriteRules: readonly RewriteRule[] = [
+  {
+    id: "d1234567-89ab-4cde-8123-456789abcdef",
+    routeId: route.id,
+    name: "Department context",
+    enabled: true,
+    priority: 100,
+    match: { method: "tools/list", name: null },
+    operations: [
+      { op: "set", path: "/params/department", value: `\${claims.department}` },
+    ],
+    version: 1,
+    createdAt: "2026-01-01T00:00:00Z",
+    updatedAt: "2026-01-02T00:00:00Z",
+    usedClaims: [`\${claims.department}`],
+  },
+];
 const audit: AuditEventPage = {
   items: [
     {
@@ -49,19 +72,32 @@ export const mockAdminApi: AdminApi = {
   deleteRoute: async () => undefined,
   testConnection: async () => ({
     policyAllowed: true,
-    connected: true,
+    tcpConnected: true,
+    tlsConnected: true,
+    httpResponded: true,
     latencyMs: 42,
     statusCode: 200,
     contentType: "application/json",
     errorCode: null,
   }),
-  listRules: async () => [],
+  getRewriteContextSchema: async () => ({
+    entries: [
+      {
+        key: `\${claims.department}`,
+        label: "Department",
+        type: "string",
+        description: "Allowlisted custom OIDC claim.",
+      },
+    ],
+  }),
+  listRules: async () => rewriteRules,
   createRule: async (id, input) => ({
     ...input,
     id: crypto.randomUUID(),
     routeId: id,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
+    usedClaims: [],
   }),
   updateRule: async (id, ruleId, input) => ({
     ...input,
@@ -69,6 +105,7 @@ export const mockAdminApi: AdminApi = {
     routeId: id,
     createdAt: route.createdAt,
     updatedAt: new Date().toISOString(),
+    usedClaims: [],
   }),
   deleteRule: async () => undefined,
   preview: async (_id, input) => ({
