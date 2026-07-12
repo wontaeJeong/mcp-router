@@ -22,23 +22,23 @@ func main() {
 }
 
 func run(logger *slog.Logger) error {
-	address := os.Getenv("MCP_ROUTER_LISTEN_ADDR")
-	if address == "" {
-		address = ":8080"
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	app, config, err := newApplication(ctx)
+	if err != nil {
+		return err
 	}
+	defer app.close()
 
 	server := &http.Server{
-		Addr:              address,
-		Handler:           newHandler(),
+		Addr:              config.Address,
+		Handler:           app.handler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
-
 	serveErrors := make(chan error, 1)
 	go func() {
-		logger.Info("router.start", "address", address, "auth_mode", "oidc_id_token_bearer")
+		logger.Info("router.start", "address", config.Address, "auth_mode", "oidc_id_token_bearer")
 		serveErrors <- server.ListenAndServe()
 	}()
 
@@ -59,10 +59,6 @@ func newHandler() http.Handler {
 	router := chi.NewRouter()
 	router.Get("/healthz", statusHandler(http.StatusOK, "ok"))
 	router.Get("/readyz", statusHandler(http.StatusOK, "ready"))
-	router.Get("/admin/login", statusHandler(http.StatusNotImplemented, "admin integration pending"))
-	router.Get("/admin/oidc/callback", statusHandler(http.StatusNotImplemented, "admin integration pending"))
-	router.Post("/admin/logout", statusHandler(http.StatusNotImplemented, "admin integration pending"))
-	router.HandleFunc("/mcp/{slug}", statusHandler(http.StatusNotImplemented, "router integration pending"))
 	return router
 }
 

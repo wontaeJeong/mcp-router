@@ -37,7 +37,7 @@ func Test_oauth_discovery_is_not_exposed(t *testing.T) {
 	}
 }
 
-func Test_admin_login_is_reserved_for_integration(t *testing.T) {
+func Test_admin_login_is_not_exposed_by_bootstrapHandler(t *testing.T) {
 	// Given
 	request := httptest.NewRequest(http.MethodGet, "/admin/login", nil)
 	response := httptest.NewRecorder()
@@ -46,7 +46,7 @@ func Test_admin_login_is_reserved_for_integration(t *testing.T) {
 	newHandler().ServeHTTP(response, request)
 
 	// Then
-	if response.Code != http.StatusNotImplemented {
-		t.Fatalf("expected status %d, got %d", http.StatusNotImplemented, response.Code)
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("expected status %d, got %d", http.StatusNotFound, response.Code)
 	}
 }
