@@ -1,22 +1,16 @@
-import type { RewriteOperation } from "./api";
+import type { RewriteContextSchemaEntry, RewriteOperation } from "./api";
 import { Button } from "./ui";
 
-const templates = [
-  `\${identity.sub}`,
-  `\${identity.loginid}`,
-  `\${identity.issuer}`,
-  `\${identity.groups}`,
-  `\${request.id}`,
-  `\${request.route}`,
-  `\${request.request_id}`,
-] as const;
+const operationKinds = ["set", "delete", "replace_body"] as const;
+const sources = ["constant", "oidc_claim", "raw_json"] as const;
+const valueTypes = ["string", "number", "boolean", "null"] as const;
 
 export type OperationDraft = {
   readonly id: string;
-  readonly op: "set" | "delete";
+  readonly op: (typeof operationKinds)[number];
   readonly path: string;
-  readonly source: "constant" | "template";
-  readonly valueType: "string" | "number" | "boolean" | "null" | "json";
+  readonly source: (typeof sources)[number];
+  readonly valueType: (typeof valueTypes)[number];
   readonly value: string;
 };
 
@@ -24,41 +18,63 @@ export const initialOperation = (): OperationDraft => ({
   id: crypto.randomUUID(),
   op: "set",
   path: "/params/arguments/tenant",
-  source: "template",
+  source: "constant",
   valueType: "string",
-  value: templates[1],
+  value: "",
 });
 
 export function isAllowedPointer(path: string): boolean {
-  if (!/^\/(?:[^~/]|~[01])+(?:\/(?:[^~/]|~[01])*)*$/.test(path)) return false;
-  const segments = path.split("/").slice(1);
-  if (segments[0] !== "params") return false;
-  if (segments.length <= 2) return true;
-  return segments.length === 3 && segments[1] === "arguments";
+  return /^\/(?:[^~/]|~[01])+(?:\/(?:[^~/]|~[01])*)*$/.test(path);
+}
+
+function rawJSON(value: string): unknown {
+  try {
+    return JSON.parse(value);
+  } catch {
+    throw new Error("Raw JSON must be valid JSON.");
+  }
 }
 
 export function operationFromDraft(draft: OperationDraft): RewriteOperation {
+  if (draft.op === "delete") {
+    if (!isAllowedPointer(draft.path))
+      throw new Error("Use a valid non-root RFC 6901 path.");
+    return { op: "delete", path: draft.path };
+  }
+  const value =
+    draft.source === "raw_json" ? rawJSON(draft.value) : nativeValue(draft);
+  if (draft.op === "replace_body") {
+    if (draft.source === "raw_json" && !isRecord(value))
+      throw new Error("Replacement body must be a JSON object.");
+    if (typeof value !== "string" && !isRecord(value))
+      throw new Error("Replacement body must be a JSON object.");
+    return { op: "replace_body", path: "", value };
+  }
   if (!isAllowedPointer(draft.path))
-    throw new Error("Use a valid RFC 6901 path under /params.");
-  if (draft.op === "delete") return { op: "delete", path: draft.path };
-  if (draft.source === "template")
-    return { op: "set", path: draft.path, value: draft.value };
+    throw new Error("Use a valid non-root RFC 6901 path.");
+  return { op: "set", path: draft.path, value };
+}
+
+function nativeValue(draft: OperationDraft): string | number | boolean | null {
+  if (draft.source === "oidc_claim") return draft.value;
   switch (draft.valueType) {
     case "string":
-      return { op: "set", path: draft.path, value: draft.value };
+      return draft.value;
     case "number": {
-      const number = Number(draft.value);
-      if (!Number.isFinite(number))
+      const value = Number(draft.value);
+      if (!Number.isFinite(value))
         throw new Error("Number values must be finite.");
-      return { op: "set", path: draft.path, value: number };
+      return value;
     }
     case "boolean":
-      return { op: "set", path: draft.path, value: draft.value === "true" };
+      return draft.value === "true";
     case "null":
-      return { op: "set", path: draft.path, value: null };
-    case "json":
-      return { op: "set", path: draft.path, value: JSON.parse(draft.value) };
+      return null;
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export function RuleOperation({
@@ -67,13 +83,22 @@ export function RuleOperation({
   onRemove,
   operation,
   removable,
+  schema,
 }: {
   readonly index: number;
   readonly onChange: (patch: Partial<OperationDraft>) => void;
   readonly onRemove: () => void;
   readonly operation: OperationDraft;
   readonly removable: boolean;
+  readonly schema: readonly RewriteContextSchemaEntry[];
 }) {
+  const isDelete = operation.op === "delete";
+  const isReplace = operation.op === "replace_body";
+  const filteredSchema = schema.filter(
+    (entry) =>
+      entry.label.toLowerCase().includes(operation.value.toLowerCase()) ||
+      entry.key.toLowerCase().includes(operation.value.toLowerCase()),
+  );
   return (
     <fieldset className="operation">
       <legend>Operation {index + 1}</legend>
@@ -82,22 +107,38 @@ export function RuleOperation({
         <select
           value={operation.op}
           onChange={(event) =>
-            onChange({ op: event.target.value as OperationDraft["op"] })
+            onChange({
+              op: event.target.value as OperationDraft["op"],
+              path: event.target.value === "replace_body" ? "" : operation.path,
+            })
           }
         >
-          <option value="set">set</option>
-          <option value="delete">delete</option>
+          {operationKinds.map((kind) => (
+            <option key={kind} value={kind}>
+              {kind}
+            </option>
+          ))}
         </select>
       </label>
-      <label>
-        JSON Pointer
-        <input
-          aria-label={`Operation ${index + 1} JSON Pointer`}
-          value={operation.path}
-          onChange={(event) => onChange({ path: event.target.value })}
-        />
-      </label>
-      {operation.op === "delete" ? null : (
+      {isReplace ? (
+        <p className="hint">
+          replace_body replaces the full JSON-RPC object. Path is the root.
+        </p>
+      ) : (
+        <label>
+          JSON Pointer
+          <input
+            aria-label={`Operation ${index + 1} JSON Pointer`}
+            placeholder="/params/arguments/tenant"
+            value={operation.path}
+            onChange={(event) => onChange({ path: event.target.value })}
+          />
+          <span className="hint">
+            Examples: /method, /params/name, /params/arguments/tenant
+          </span>
+        </label>
+      )}
+      {isDelete ? null : (
         <>
           <label>
             Value source
@@ -110,20 +151,47 @@ export function RuleOperation({
               }
             >
               <option value="constant">Constant</option>
-              <option value="template">Allowed template</option>
+              <option value="oidc_claim">OIDC claim</option>
+              <option value="raw_json">Raw JSON</option>
             </select>
           </label>
-          {operation.source === "template" ? (
+          {operation.source === "oidc_claim" ? (
+            <>
+              <label>
+                OIDC claim picker
+                <input
+                  aria-label="OIDC claim picker"
+                  placeholder="Search allowed claims"
+                  value={operation.value}
+                  onChange={(event) => onChange({ value: event.target.value })}
+                />
+              </label>
+              <div className="claim-picker">
+                {filteredSchema.map((entry) => (
+                  <button
+                    type="button"
+                    key={entry.key}
+                    className="claim-option"
+                    onClick={() => onChange({ value: entry.key })}
+                  >
+                    <strong>{entry.label}</strong>
+                    <code>{entry.key}</code>
+                    <span>
+                      {entry.type} - {entry.description}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : operation.source === "raw_json" ? (
             <label>
-              Template
-              <select
+              Raw JSON value
+              <textarea
+                aria-label="Raw JSON value"
+                rows={4}
                 value={operation.value}
                 onChange={(event) => onChange({ value: event.target.value })}
-              >
-                {templates.map((template) => (
-                  <option key={template}>{template}</option>
-                ))}
-              </select>
+              />
             </label>
           ) : (
             <>
@@ -138,11 +206,11 @@ export function RuleOperation({
                     })
                   }
                 >
-                  <option value="string">String</option>
-                  <option value="number">Number</option>
-                  <option value="boolean">Boolean</option>
-                  <option value="null">Null</option>
-                  <option value="json">JSON</option>
+                  {valueTypes.map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label>

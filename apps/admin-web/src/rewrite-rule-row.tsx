@@ -50,6 +50,10 @@ export function RewriteRuleRow({
         {rule.operations.length} operation
         {rule.operations.length === 1 ? "" : "s"}
       </span>
+      <span>Claims: {rule.usedClaims.join(", ") || "None"}</span>
+      <time dateTime={rule.updatedAt}>
+        Updated {new Date(rule.updatedAt).toLocaleString()}
+      </time>
       <div className="actions">
         <Button onClick={() => update.mutate()} disabled={update.isPending}>
           {rule.enabled ? "Disable" : "Enable"}
