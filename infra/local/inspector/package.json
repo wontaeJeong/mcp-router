@@ -1,0 +1,8 @@
+{
+  "name": "@mcp-router/local-inspector",
+  "private": true,
+  "packageManager": "pnpm@11.11.0",
+  "devDependencies": {
+    "@modelcontextprotocol/inspector": "0.22.0"
+  }
+}
