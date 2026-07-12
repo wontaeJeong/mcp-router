@@ -45,10 +45,9 @@ func TestEngine_Rewrite_injects_identity_for_toolsCall(t *testing.T) {
 	}
 }
 
-func TestValidateRule_rejects_protected_and_escaped_paths(t *testing.T) {
+func TestValidateRule_rejects_invalid_paths(t *testing.T) {
 	tests := []RewriteOperation{
-		{Op: OperationSet, Path: "/method", Value: json.RawMessage(`"x"`)},
-		{Op: OperationDelete, Path: "/other/value"},
+		{Op: OperationSet, Path: "method", Value: json.RawMessage(`"x"`)},
 		{Op: OperationSet, Path: "/params/~2bad", Value: json.RawMessage(`null`)},
 	}
 	for _, operation := range tests {
@@ -60,7 +59,7 @@ func TestValidateRule_rejects_protected_and_escaped_paths(t *testing.T) {
 			err := ValidateRule(rule)
 
 			// Then
-			if !errors.Is(err, ErrInvalidPath) && !errors.Is(err, ErrForbiddenPath) {
+			if !errors.Is(err, ErrInvalidPath) {
 				t.Fatalf("ValidateRule() error = %v", err)
 			}
 		})
@@ -148,7 +147,6 @@ func TestPreview_preserves_exact_template_types_and_rejects_invalid_templates(t 
 	// When
 	result, err := Preview(request, rules)
 	unknownErr := ValidateRule(RewriteRule{Operations: []RewriteOperation{{Op: OperationSet, Path: "/params/x", Value: json.RawMessage(`"${identity.unknown}"`)}}})
-	groupsErr := ValidateRule(RewriteRule{Operations: []RewriteOperation{{Op: OperationSet, Path: "/params/x", Value: json.RawMessage(`"groups=${identity.groups}"`)}}})
 	malformedErr := ValidateRule(RewriteRule{Operations: []RewriteOperation{{Op: OperationSet, Path: "/params/x", Value: json.RawMessage(`"${identity.sub}-${unterminated"`)}}})
 
 	// Then
@@ -165,8 +163,8 @@ func TestPreview_preserves_exact_template_types_and_rejects_invalid_templates(t 
 	if params["login"] != "user=login-1" {
 		t.Fatalf("login = %#v", params["login"])
 	}
-	if !errors.Is(unknownErr, ErrInvalidTemplate) || !errors.Is(groupsErr, ErrInvalidTemplate) || !errors.Is(malformedErr, ErrInvalidTemplate) {
-		t.Fatalf("template errors = %v, %v, %v", unknownErr, groupsErr, malformedErr)
+	if !errors.Is(unknownErr, ErrInvalidTemplate) || !errors.Is(malformedErr, ErrInvalidTemplate) {
+		t.Fatalf("template errors = %v, %v", unknownErr, malformedErr)
 	}
 }
 

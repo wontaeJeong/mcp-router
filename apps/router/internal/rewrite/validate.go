@@ -20,11 +20,25 @@ func ValidateRule(rule RewriteRule) error {
 }
 
 func ValidateOperation(operation RewriteOperation) error {
-	if operation.Op != OperationSet && operation.Op != OperationDelete {
+	if operation.Op != OperationSet && operation.Op != OperationDelete && operation.Op != OperationReplaceBody {
 		return ErrInvalidRule
 	}
-	if _, err := parsePath(operation.Path); err != nil {
+	if operation.Op == OperationReplaceBody {
+		if operation.Path != "" || len(operation.Value) == 0 {
+			return ErrInvalidRule
+		}
+		value, err := decodeJSON(operation.Value)
+		if err != nil {
+			return ErrInvalidTemplate
+		}
+		return validateTemplates(value)
+	}
+	path, err := parsePath(operation.Path)
+	if err != nil {
 		return err
+	}
+	if len(path) == 0 {
+		return ErrInvalidPath
 	}
 	if operation.Op == OperationDelete {
 		if len(operation.Value) != 0 {
@@ -43,7 +57,10 @@ func ValidateOperation(operation RewriteOperation) error {
 }
 
 func parsePath(path string) ([]string, error) {
-	if path == "" || !strings.HasPrefix(path, "/") {
+	if path == "" {
+		return nil, nil
+	}
+	if !strings.HasPrefix(path, "/") {
 		return nil, ErrInvalidPath
 	}
 	parts := strings.Split(path[1:], "/")
@@ -53,15 +70,6 @@ func parsePath(path string) ([]string, error) {
 			return nil, ErrInvalidPath
 		}
 		parts[index] = decoded
-	}
-	if parts[0] != "params" {
-		if parts[0] == "jsonrpc" || parts[0] == "id" || parts[0] == "method" {
-			return nil, ErrForbiddenPath
-		}
-		return nil, ErrInvalidPath
-	}
-	if len(parts) > 2 && parts[1] != "_meta" && parts[1] != "arguments" {
-		return nil, ErrForbiddenPath
 	}
 	return parts, nil
 }
