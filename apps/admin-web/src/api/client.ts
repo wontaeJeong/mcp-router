@@ -7,6 +7,7 @@ import type {
   AuditEventPage,
   AuditFilter,
   ConnectionTestResult,
+  RewriteContextSchema,
   RewritePreviewRequest,
   RewritePreviewResult,
   RewriteRule,
@@ -108,6 +109,12 @@ export const httpAdminApi: AdminApi = {
           mutation(csrfToken),
         )
         .json<ConnectionTestResult>(),
+    ),
+  getRewriteContextSchema: () =>
+    request(
+      client
+        .get("api/admin/rewrite-context-schema")
+        .json<RewriteContextSchema>(),
     ),
   listRules: (id) =>
     request(

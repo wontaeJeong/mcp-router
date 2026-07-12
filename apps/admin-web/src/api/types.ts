@@ -3,6 +3,7 @@ import type { components } from "./generated";
 export type AdminIdentity = components["schemas"]["AdminIdentity"];
 export type Route = components["schemas"]["Route"];
 export type RouteWrite = components["schemas"]["RouteWrite"];
+export type RouteUpdateWrite = components["schemas"]["RouteUpdateWrite"];
 export type RoutePage = components["schemas"]["RoutePage"];
 export type RewriteRule = components["schemas"]["RewriteRule"];
 export type RewriteRuleWrite = components["schemas"]["RewriteRuleWrite"];
@@ -11,6 +12,10 @@ export type RewritePreviewRequest =
   components["schemas"]["RewritePreviewRequest"];
 export type RewritePreviewResult =
   components["schemas"]["RewritePreviewResult"];
+export type RewriteContextSchema =
+  components["schemas"]["RewriteContextSchema"];
+export type RewriteContextSchemaEntry =
+  components["schemas"]["RewriteContextSchemaEntry"];
 export type AuditEvent = components["schemas"]["AuditEvent"];
 export type AuditEventPage = components["schemas"]["AuditEventPage"];
 export type ConnectionTestResult =
@@ -31,9 +36,14 @@ export interface AdminApi {
   listRoutes(filter: RouteListFilter): Promise<RoutePage>;
   getRoute(id: string): Promise<Route>;
   createRoute(input: RouteWrite, csrfToken: string): Promise<Route>;
-  updateRoute(id: string, input: RouteWrite, csrfToken: string): Promise<Route>;
+  updateRoute(
+    id: string,
+    input: RouteUpdateWrite,
+    csrfToken: string,
+  ): Promise<Route>;
   deleteRoute(id: string, version: number, csrfToken: string): Promise<void>;
   testConnection(id: string, csrfToken: string): Promise<ConnectionTestResult>;
+  getRewriteContextSchema(): Promise<RewriteContextSchema>;
   listRules(id: string): Promise<readonly RewriteRule[]>;
   createRule(
     id: string,

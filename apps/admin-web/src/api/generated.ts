@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+  readonly "/admin/login": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Begin administrator OIDC login */
+    readonly get: operations["loginAdmin"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/admin/oidc/callback": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Complete administrator OIDC login */
+    readonly get: operations["completeAdminLogin"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/admin/me": {
     readonly parameters: {
       readonly query?: never;
@@ -32,6 +66,23 @@ export interface paths {
     readonly put?: never;
     /** End the current administrator session */
     readonly post: operations["logoutAdmin"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/admin/rewrite-context-schema": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** List safe rewrite template metadata */
+    readonly get: operations["getRewriteContextSchema"];
+    readonly put?: never;
+    readonly post?: never;
     readonly delete?: never;
     readonly options?: never;
     readonly head?: never;
@@ -70,7 +121,7 @@ export interface paths {
     /** Update an MCP route */
     readonly put: operations["updateRoute"];
     readonly post?: never;
-    /** Delete an MCP route */
+    /** Soft-disable an MCP route */
     readonly delete: operations["deleteRoute"];
     readonly options?: never;
     readonly head?: never;
@@ -202,7 +253,12 @@ export interface components {
       /** @enum {string} */
       readonly upstreamAuthMode: "none" | "static_bearer" | "static_headers";
       /** @description Write-only replacement. Never returned by the API. */
-      readonly upstreamSecret?: Record<string, unknown> | null;
+      readonly upstreamSecret?:
+        | string
+        | {
+            readonly [key: string]: string;
+          }
+        | null;
       /** @default false */
       readonly removeUpstreamSecret: boolean;
       readonly enabled: boolean;
@@ -213,6 +269,10 @@ export interface components {
     readonly RoutePage: {
       readonly items: readonly components["schemas"]["Route"][];
       readonly nextCursor?: string | null;
+    };
+    readonly RouteUpdateWrite: components["schemas"]["RouteWrite"] & {
+      /** Format: int64 */
+      readonly version?: number;
     };
     readonly RewriteOperation:
       | {
@@ -225,6 +285,13 @@ export interface components {
           /** @constant */
           readonly op: "delete";
           readonly path: string;
+        }
+      | {
+          /** @constant */
+          readonly op: "replace_body";
+          /** @constant */
+          readonly path: "";
+          readonly value: Record<string, unknown> | string;
         };
     readonly RewriteRuleWrite: {
       readonly name: string;
@@ -247,13 +314,21 @@ export interface components {
       readonly createdAt: string;
       /** Format: date-time */
       readonly updatedAt: string;
+      readonly usedClaims: readonly string[];
     };
     readonly RewritePreviewRequest: {
       readonly identity: {
         readonly sub: string;
         readonly loginid: string;
         readonly issuer: string;
-        readonly groups: readonly string[];
+        readonly audience?: unknown;
+        readonly username?: string;
+        readonly email?: string;
+        readonly groups?: readonly string[];
+        readonly roles?: readonly string[];
+        readonly claims?: {
+          readonly [key: string]: unknown;
+        };
       };
       readonly body: Record<string, unknown>;
     };
@@ -264,13 +339,25 @@ export interface components {
       readonly operations: readonly components["schemas"]["RewriteOperation"][];
       readonly warnings: readonly string[];
     };
+    readonly RewriteContextSchema: {
+      readonly entries: readonly components["schemas"]["RewriteContextSchemaEntry"][];
+    };
+    readonly RewriteContextSchemaEntry: {
+      readonly key: string;
+      readonly label: string;
+      /** @enum {string} */
+      readonly type: "string" | "array" | "json";
+      readonly description: string;
+    };
     readonly ConnectionTestResult: {
       readonly policyAllowed: boolean;
-      readonly connected: boolean;
+      readonly tcpConnected: boolean;
+      readonly tlsConnected: boolean;
+      readonly httpResponded: boolean;
       readonly latencyMs: number;
-      readonly statusCode?: number | null;
-      readonly contentType?: string | null;
-      readonly errorCode?: string | null;
+      readonly statusCode: number | null;
+      readonly contentType: string | null;
+      readonly errorCode: string | null;
     };
     readonly AuditEvent: {
       /** Format: uuid */
@@ -300,6 +387,15 @@ export interface components {
     };
   };
   responses: {
+    /** @description Request payload or parameter is invalid */
+    readonly BadRequest: {
+      headers: {
+        readonly [name: string]: unknown;
+      };
+      content: {
+        readonly "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
     /** @description Admin session is missing or expired */
     readonly Unauthorized: {
       headers: {
@@ -351,6 +447,48 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  readonly loginAdmin: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Redirect to the configured external OIDC Provider */
+      readonly 302: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  readonly completeAdminLogin: {
+    readonly parameters: {
+      readonly query: {
+        readonly state: string;
+        readonly code: string;
+      };
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Session created and browser redirected */
+      readonly 302: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content?: never;
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["Forbidden"];
+    };
+  };
   readonly getAdminIdentity: {
     readonly parameters: {
       readonly query?: never;
@@ -390,6 +528,28 @@ export interface operations {
           readonly [name: string]: unknown;
         };
         content?: never;
+      };
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["Forbidden"];
+    };
+  };
+  readonly getRewriteContextSchema: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Safe fixed and allowlisted rewrite template metadata without values */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["RewriteContextSchema"];
+        };
       };
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["Forbidden"];
@@ -444,6 +604,8 @@ export interface operations {
           readonly "application/json": components["schemas"]["Route"];
         };
       };
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["Forbidden"];
       readonly 409: components["responses"]["Conflict"];
     };
   };
@@ -467,6 +629,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["Route"];
         };
       };
+      readonly 401: components["responses"]["Unauthorized"];
       readonly 404: components["responses"]["NotFound"];
     };
   };
@@ -483,7 +646,7 @@ export interface operations {
     };
     readonly requestBody: {
       readonly content: {
-        readonly "application/json": components["schemas"]["RouteWrite"];
+        readonly "application/json": components["schemas"]["RouteUpdateWrite"];
       };
     };
     readonly responses: {
@@ -496,6 +659,8 @@ export interface operations {
           readonly "application/json": components["schemas"]["Route"];
         };
       };
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["Forbidden"];
       readonly 409: components["responses"]["Conflict"];
     };
   };
@@ -514,13 +679,15 @@ export interface operations {
     };
     readonly requestBody?: never;
     readonly responses: {
-      /** @description Route removed */
+      /** @description Route disabled */
       readonly 204: {
         headers: {
           readonly [name: string]: unknown;
         };
         content?: never;
       };
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["Forbidden"];
       readonly 409: components["responses"]["Conflict"];
     };
   };
@@ -546,6 +713,8 @@ export interface operations {
           readonly "application/json": components["schemas"]["ConnectionTestResult"];
         };
       };
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["Forbidden"];
       readonly 404: components["responses"]["NotFound"];
     };
   };
@@ -569,6 +738,7 @@ export interface operations {
           readonly "application/json": readonly components["schemas"]["RewriteRule"][];
         };
       };
+      readonly 401: components["responses"]["Unauthorized"];
       readonly 404: components["responses"]["NotFound"];
     };
   };
@@ -598,6 +768,8 @@ export interface operations {
           readonly "application/json": components["schemas"]["RewriteRule"];
         };
       };
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["Forbidden"];
       readonly 404: components["responses"]["NotFound"];
     };
   };
@@ -628,6 +800,8 @@ export interface operations {
           readonly "application/json": components["schemas"]["RewriteRule"];
         };
       };
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["Forbidden"];
       readonly 409: components["responses"]["Conflict"];
     };
   };
@@ -654,6 +828,8 @@ export interface operations {
         };
         content?: never;
       };
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["Forbidden"];
       readonly 409: components["responses"]["Conflict"];
     };
   };
@@ -683,6 +859,8 @@ export interface operations {
           readonly "application/json": components["schemas"]["RewritePreviewResult"];
         };
       };
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["Forbidden"];
       readonly 404: components["responses"]["NotFound"];
     };
   };
