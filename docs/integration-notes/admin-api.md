@@ -29,3 +29,11 @@ Session B now exposes `admin.NewHTTPHandler(admin.HTTPDependencies) (*admin.HTTP
 - Session D must pass all `ADMIN_OIDC_*`, `ADMIN_ALLOWED_GROUPS`, `ADMIN_GROUPS_CLAIM`, and `ADMIN_LOGIN_ID_CLAIM` variables from `.env` into the Router service in `compose.yaml`.
 - Production startup must require HTTPS Admin issuer/redirect URLs, reject insecure Admin cookie settings, reject known development secret keys, and keep private upstream access disabled. The paired HTTP issuer/redirect allowance exists only for the documented local Keycloak profile.
 - Successful login redirects to `/admin/`; the integration proxy must serve the Admin Web at that path.
+
+## Rewrite Context Contract
+
+- `admin.HTTPDependencies.RewriteContext` accepts the deployment-owned allow/deny registry through `admin.NewRewriteContext(allowed, denied)`. Integration must pass the Router OIDC `RewriteAllowedClaims` and `RewriteDeniedClaims`; this policy is not persisted or exposed as Admin state.
+- `GET /api/admin/rewrite-context-schema` requires the existing Admin session and returns metadata only. It includes fixed template keys and non-denied configured custom `${claims.<dot.path>}` keys, never values or denied keys.
+- Preview samples are projected through `RewriteContext` before the shared rewrite engine. Rule writes use `rewrite.ValidateOperation` plus the same context allowlist; `replace_body` is persisted only for an object literal or an exact template that can resolve to one at execution.
+- Rule responses now include at most 32 sorted `usedClaims` template keys. The preview adapter returns the engine operation trace directly, preserving execution order.
+- The OpenAPI `ConnectionTestResult` is authoritative for `tcpConnected`, `tlsConnected`, and `httpResponded`; the Admin Web owner must regenerate its client from this contract with its Session-C change.

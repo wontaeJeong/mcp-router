@@ -19,3 +19,12 @@ before fetching static UI assets; `/admin/login`, `/admin/oidc/callback`, and
 
 These changes are needed before the documented local OIDC/Inspector acceptance
 checks can start successfully.
+
+## Rewrite Preview Parity (2026-07-12)
+
+`cmd/router` now constructs one Admin `RewriteContext` from the MCP OIDC
+rewrite allow/deny configuration and supplies it to the Admin handler. This
+keeps Admin preview sample-identity projection and custom-template admission
+aligned with the live token projection without introducing a feature-to-command
+dependency. A missing projected claim now maps to a sanitized Admin 422 and
+the live proxy rejects it before sending an upstream request.
