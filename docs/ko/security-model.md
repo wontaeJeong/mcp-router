@@ -33,6 +33,12 @@ Admin login은 PKCE, state, nonce, 정확한 callback matching 및 Provider sign
 
 audit before/after document는 allowlist projection입니다. redaction은 display 시점뿐 아니라 persistence 전에 수행합니다.
 
+## 재작성 data 경계
+
+rewrite template은 raw token claim이 아니라 검증된 fixed identity value와 configured OIDC claim projection을 받습니다. custom claim은 deny-overrides-allow이며 `OIDC_REWRITE_ALLOW_ALL_CLAIMS=true`는 `MCP_ROUTER_LOCAL_PROFILE=true`로 제한됩니다. `GET /api/admin/rewrite-context-schema`는 Admin session이 필요하고 metadata만 공개합니다.
+
+preview input은 인증된 MCP principal이 아니라 Administrator가 제공한 sample data입니다. Router는 preview 전에 동일한 custom-claim policy로 sample을 projection합니다. preview output과 audit record는 token, cookie, session, full claim 또는 full JSON-RPC argument 공개를 위한 source로 취급해서는 안 됩니다. live template expansion이 실패하면 forwarding이 중단되며 업스트림은 요청을 받지 않습니다.
+
 ## 거부된 endpoint surface
 
 향후 ADR이 product를 변경하지 않는 한 Router는 다음 비목표에 404를 반환합니다.
