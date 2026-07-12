@@ -207,7 +207,8 @@ function RouteRow({
       </div>
       {test.data === undefined ? null : (
         <small>
-          {test.data.connected ? "Connected" : "Failed"} · {test.data.latencyMs}
+          {test.data.httpResponded ? "HTTP response received" : "Failed"} ·{" "}
+          {test.data.latencyMs}
           ms
         </small>
       )}

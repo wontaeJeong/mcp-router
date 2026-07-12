@@ -88,7 +88,7 @@ export function DashboardPage() {
           </p>
         ) : (
           <p>
-            {connection.connected ? "Connected" : "Failed"} in{" "}
+            {connection.httpResponded ? "HTTP response received" : "Failed"} in{" "}
             {connection.latencyMs}ms; policy{" "}
             {connection.policyAllowed ? "allowed" : "blocked"}.
           </p>
