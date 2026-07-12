@@ -74,6 +74,66 @@ func TestForwarder_returnsPayloadTooLarge_when_rewriteBodyExceedsLimit(t *testin
 	}
 }
 
+func TestForwarder_doesNotCallUpstream_when_rewrittenBodyExceedsLimit(t *testing.T) {
+	// Given
+	called := false
+	upstream := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true }))
+	defer upstream.Close()
+	engine := rewrite.NewEngine(ruleRepository{rules: []rewrite.RewriteRule{{ID: "overflow", Enabled: true, Operations: []rewrite.RewriteOperation{{Op: rewrite.OperationSet, Path: "/params/value", Value: json.RawMessage(`"12345"`)}}}}}, rewrite.Config{MaxBodyBytes: 15})
+	forwarder := newTestForwarder(t, engine)
+	request := httptest.NewRequest(http.MethodPost, "/mcp/example", strings.NewReader(`{"params":{}}`))
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+
+	// When
+	forwarder.Forward(context.Background(), response, Request{HTTPRequest: request, Route: routing.Route{ID: "route-1", UpstreamURL: upstream.URL, UpstreamAuthMode: routing.UpstreamAuthNone}})
+
+	// Then
+	if response.Code != http.StatusRequestEntityTooLarge || called {
+		t.Fatalf("status=%d upstream-called=%t", response.Code, called)
+	}
+}
+
+func TestForwarder_doesNotCallUpstream_when_replaceBodyIsNotAnObject(t *testing.T) {
+	// Given
+	called := false
+	upstream := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true }))
+	defer upstream.Close()
+	engine := rewrite.NewEngine(ruleRepository{rules: []rewrite.RewriteRule{{ID: "invalid-root", Enabled: true, Operations: []rewrite.RewriteOperation{{Op: rewrite.OperationReplaceBody, Value: json.RawMessage(`null`)}}}}})
+	forwarder := newTestForwarder(t, engine)
+	request := httptest.NewRequest(http.MethodPost, "/mcp/example", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`))
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+
+	// When
+	forwarder.Forward(context.Background(), response, Request{HTTPRequest: request, Route: routing.Route{ID: "route-1", UpstreamURL: upstream.URL, UpstreamAuthMode: routing.UpstreamAuthNone}})
+
+	// Then
+	if response.Code != http.StatusBadRequest || called {
+		t.Fatalf("status=%d upstream-called=%t", response.Code, called)
+	}
+}
+
+func TestForwarder_doesNotCallUpstream_when_rewriteClaimIsMissing(t *testing.T) {
+	// Given
+	called := false
+	upstream := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true }))
+	defer upstream.Close()
+	engine := rewrite.NewEngine(ruleRepository{rules: []rewrite.RewriteRule{{ID: "missing-claim", Enabled: true, Operations: []rewrite.RewriteOperation{{Op: rewrite.OperationSet, Path: "/params/department", Value: json.RawMessage(`"${claims.department}"`)}}}}})
+	forwarder := newTestForwarder(t, engine)
+	request := httptest.NewRequest(http.MethodPost, "/mcp/example", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{}}`))
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+
+	// When
+	forwarder.Forward(context.Background(), response, Request{HTTPRequest: request, Route: routing.Route{ID: "route-1", UpstreamURL: upstream.URL, UpstreamAuthMode: routing.UpstreamAuthNone}, Identity: identity.Identity{Claims: map[string]any{}}})
+
+	// Then
+	if response.Code != http.StatusBadRequest || called {
+		t.Fatalf("status=%d upstream-called=%t", response.Code, called)
+	}
+}
+
 func TestForwarder_rewritesJSONPostAndRecalculatesContentLength(t *testing.T) {
 	// Given
 	var body map[string]any
