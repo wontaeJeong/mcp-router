@@ -21,6 +21,22 @@ Validation failures return 401 with `WWW-Authenticate: Bearer realm="mcp-router"
 
 The inbound `Authorization` header is deleted before proxying. The Router also deletes inbound subject, login ID, groups, issuer, and request ID headers before regenerating them from trusted state.
 
+## OIDC claim projection for rewrites
+
+Rewrite rules can read only the verified identity aliases and a projection of verified ID-token claims. Projection happens after token signature, issuer, audience, time, algorithm, subject, and login ID validation. The Router does not retain or expose the raw token claim set for rewriting.
+
+Configure the custom-claim projection with these comma-separated environment values:
+
+- `OIDC_REWRITE_ALLOWED_CLAIMS` is the explicit allowlist. The default is no custom claims.
+- `OIDC_REWRITE_DENIED_CLAIMS` adds paths that must not be projected. Deny paths take precedence over allowed paths, including an ancestor or descendant conflict.
+- `OIDC_REWRITE_ALLOW_ALL_CLAIMS=true` permits every non-denied claim only when `MCP_ROUTER_LOCAL_PROFILE=true`. Startup rejects it in every non-local profile.
+
+Claim paths use dot syntax. Each segment must start with a letter or `_`; later characters may also be digits or `-`. For example, `profile.department` is valid. Empty segments and JSON Pointer syntax are not valid claim paths. Missing and `null` values are unavailable. Projected objects and arrays are copied before template expansion.
+
+Templates use `${...}`. A value made of exactly one template preserves the source JSON type. A template embedded in a longer string is converted to text: strings, numbers, and booleans use their text form, while arrays and objects use JSON text. The fixed keys are `${identity.sub}`, `${identity.issuer}`, `${identity.audience}`, `${identity.loginid}`, `${identity.username}`, `${identity.email}`, `${identity.groups}`, `${identity.roles}`, `${request.id}`, `${request.route}`, and `${request.request_id}`. A custom claim uses `${claims.<dot.path>}` and must resolve from the configured projection.
+
+Unknown keys, malformed template syntax, unavailable claims, and attempts to interpolate a missing or `null` claim are invalid templates. The public proxy responds with HTTP 400 and the sanitized body `invalid request body`; it does not send the request upstream.
+
 ## Admin authentication
 
 Admin login uses the external Provider's Authorization Code Flow with PKCE S256. It requires:
@@ -41,6 +57,7 @@ Admin sessions are server-side. The browser stores only an opaque session ID, Po
 - An Admin session cookie never authenticates `/mcp/{slug}`.
 - An MCP bearer token never becomes an Admin session.
 - Tokens, cookies, session IDs, Authorization headers, full claims, and OIDC client secrets never enter logs or audit data.
+- Claim projection configuration and the rewrite-context schema are metadata, not a claim-value API. The schema endpoint never returns claims, tokens, or full policy values.
 - No local username/password path exists in production. Local development uses Keycloak test identities.
 
 ## Future access tokens
