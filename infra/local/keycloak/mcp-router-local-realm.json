@@ -7,8 +7,18 @@
   "groups": [
     {
       "name": "mcp-router-admins"
+    },
+    {
+      "name": "mcp-router-users"
     }
   ],
+  "roles": {
+    "realm": [
+      {
+        "name": "local-rewrite-user"
+      }
+    ]
+  },
   "clients": [
     {
       "clientId": "mcp-router-admin",
@@ -75,6 +85,50 @@
             "userinfo.token.claim": "false",
             "multivalued": "false"
           }
+        },
+        {
+          "name": "department",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "department",
+            "claim.name": "department",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "multivalued": "false"
+          }
+        },
+        {
+          "name": "employee_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "employee_id",
+            "claim.name": "employee_id",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "multivalued": "false"
+          }
+        },
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "multivalued": "true"
+          }
         }
       ]
     },
@@ -132,6 +186,50 @@
             "userinfo.token.claim": "false",
             "multivalued": "false"
           }
+        },
+        {
+          "name": "department",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "department",
+            "claim.name": "department",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "multivalued": "false"
+          }
+        },
+        {
+          "name": "employee_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "employee_id",
+            "claim.name": "employee_id",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "multivalued": "false"
+          }
+        },
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "multivalued": "true"
+          }
         }
       ]
     }
@@ -140,6 +238,9 @@
     {
       "username": "dev-admin",
       "enabled": true,
+      "firstName": "Dev",
+      "lastName": "Admin",
+      "email": "dev-admin@local.test",
       "emailVerified": true,
       "credentials": [
         {
@@ -155,13 +256,31 @@
     {
       "username": "dev-user",
       "enabled": true,
+      "firstName": "Dev",
+      "lastName": "User",
+      "email": "dev-user@local.test",
       "emailVerified": true,
+      "requiredActions": [],
+      "attributes": {
+        "department": [
+          "engineering"
+        ],
+        "employee_id": [
+          "local-employee-1001"
+        ]
+      },
       "credentials": [
         {
           "type": "password",
           "value": "local-development-only-user-password",
           "temporary": false
         }
+      ],
+      "groups": [
+        "/mcp-router-users"
+      ],
+      "realmRoles": [
+        "local-rewrite-user"
       ]
     }
   ]
