@@ -8,52 +8,41 @@ rule은 route와 선택적인 정확한 JSON-RPC `method`, `params.name`을 기�
 
 ## Operation
 
-유효한 operation은 `set`과 `delete`뿐입니다. path는 RFC 6901 JSON Pointer escaping을 사용합니다.
+유효한 operation은 `set`, `delete`, `replace_body`입니다. path는 `~`에 `~0`, `/`에 `~1`을 사용하는 RFC 6901 JSON Pointer escaping을 사용합니다.
 
-허용된 target:
-
-```text
-/params
-/params/*
-/params/_meta
-/params/arguments
-/params/arguments/*
-```
-
-보호된 target:
-
-```text
-/jsonrpc
-/id
-/method
-```
-
-operation이 허용된 subtree를 벗어나거나 protected field를 대상으로 하면 API는 persistence 전에 rule을 거부합니다.
+`set`과 `delete`는 non-root pointer가 필요하며 JSON-RPC envelope field와 custom top-level field를 포함한 JSON request body의 모든 field를 대상으로 할 수 있습니다. `replace_body`는 유일한 root operation입니다. `path`는 `""`여야 하고 value는 object literal 또는 object로 해석되는 exact template이어야 합니다. 이 operation은 완전한 JSON-RPC body를 교체합니다. engine은 unknown operation, root `set` 또는 `delete`, non-root `replace_body`, 누락된 required value, invalid pointer를 persistence 전에 거부합니다.
 
 ## Mutation semantics
 
-- `set`은 `/params` 아래에 없는 object parent를 만들 수 있지만 array shape를 추측하지는 않습니다.
+- `set`은 모든 non-root pointer에서 없는 object parent를 만들 수 있지만 array shape를 추측하지는 않습니다.
 - 기존 array는 존재하는 음수가 아닌 index만 지원합니다. `-` append token과 sparse index는 거부됩니다.
 - scalar 또는 호환되지 않는 container를 통과하면 type conflict가 발생하고 재작성이 거부됩니다.
 - 없는 member의 `delete`는 no-op입니다. array member 삭제는 JSON Patch-style index behavior에 따라 array를 compact합니다.
 - request rewrite는 atomic합니다. operation error가 발생하면 원래 body는 사용하지 않고 sanitized 400-class error를 반환합니다.
+- input 및 최종 serialized body는 모두 configured limit에 맞아야 합니다. 너무 큰 body는 HTTP 413을 반환하고, 다른 rewrite failure는 HTTP 400과 `invalid request body`를 반환하며 업스트림 요청은 발생하지 않습니다.
 - 성공 후 proxy는 body reader를 교체하고 `Content-Length`를 다시 계산합니다.
+
+engine은 내부적으로 malformed JSON, invalid rule, invalid path, invalid template, invalid array index, mutation conflict, oversized body를 분류합니다. input request body와 해석된 `replace_body` result에는 JSON object만 허용합니다.
 
 ## Template
 
-허용된 template은 고정 data reference입니다.
+허용된 fixed template은 다음과 같습니다.
 
 ```text
 ${identity.sub}
 ${identity.loginid}
 ${identity.issuer}
+${identity.audience}
+${identity.username}
+${identity.email}
 ${identity.groups}
+${identity.roles}
 ${request.id}
 ${request.route}
 ${request.request_id}
 ```
 
-정확히 하나의 template은 native JSON type을 보존할 수 있습니다. 예를 들어 `${identity.groups}`는 array가 되고 `${request.id}`는 request ID type을 유지합니다. 더 큰 string 내부의 interpolation은 scalar template에만 허용됩니다. unknown template과 groups를 string에 interpolate하려는 시도는 거부됩니다.
+custom template은 `${claims.<dot.path>}`를 사용하며 검증된 projected claim set에서만 해석됩니다. 정확히 하나의 template은 native JSON type을 보존합니다. 더 큰 string 내부의 interpolation은 string, number, boolean을 text로 변환하고 array와 object는 JSON text로 encode합니다. unknown, malformed, missing, `null` template은 거부됩니다. template expansion은 `set` value와 object `replace_body` value 내부에 재귀적으로 적용됩니다.
 
 engine은 JavaScript, Lua, jq, shell, regex replacement language, network call 또는 filesystem access를 실행하지 않습니다.
 
