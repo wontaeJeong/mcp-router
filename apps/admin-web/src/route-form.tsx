@@ -50,7 +50,7 @@ export function RouteForm({
       return;
     }
     const secret = formData.get("secret");
-    let upstreamSecret: Readonly<Record<string, unknown>> | undefined;
+    let upstreamSecret: RouteWrite["upstreamSecret"] | undefined;
     if (secretAction === "replace") {
       if (typeof secret !== "string" || secret.trim() === "") {
         setErrors(["Enter the replacement secret."]);
@@ -60,7 +60,7 @@ export function RouteForm({
         upstreamSecret = { bearerToken: secret };
       if (authMode === "static_headers") {
         try {
-          upstreamSecret = { headers: headersSchema.parse(JSON.parse(secret)) };
+          upstreamSecret = headersSchema.parse(JSON.parse(secret));
         } catch (error) {
           setErrors([
             error instanceof Error

@@ -75,8 +75,10 @@ export function RouteDetailPage({
       {test.data === undefined ? null : (
         <Panel title="Connection test">
           <p>
-            {test.data.connected ? "Connected" : "Connection failed"}; policy{" "}
-            {test.data.policyAllowed ? "allowed" : "blocked"};{" "}
+            {test.data.httpResponded
+              ? "HTTP response received"
+              : "Connection failed"}
+            ; policy {test.data.policyAllowed ? "allowed" : "blocked"};{" "}
             {test.data.latencyMs}ms.
           </p>
         </Panel>
