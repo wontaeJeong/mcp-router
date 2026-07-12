@@ -78,13 +78,13 @@ func emptySecret(secret json.RawMessage) bool {
 	return len(secret) == 0 || bytes.Equal(bytes.TrimSpace(secret), []byte("null"))
 }
 
-func validateRuleWrite(write RewriteRuleWrite) error {
+func validateRuleWrite(write RewriteRuleWrite, context RewriteContext) error {
 	if strings.TrimSpace(write.Name) == "" || len(write.Name) > 200 || write.Version < 0 || len(write.Operations) == 0 ||
 		(!validMatcher(write.MatchMethod) || !validMatcher(write.MatchName)) {
 		return ErrInvalidRequest
 	}
 	for _, operation := range write.Operations {
-		if !validRuleOperation(operation) {
+		if context.Validate(operation) != nil {
 			return ErrInvalidRequest
 		}
 	}
@@ -95,44 +95,22 @@ func validMatcher(value string) bool {
 	return len(value) <= 200 && !strings.ContainsAny(value, "\r\n")
 }
 
-func validRuleOperation(operation rewrite.RewriteOperation) bool {
-	if (operation.Op != rewrite.OperationSet && operation.Op != rewrite.OperationDelete) || !validParamsPointer(operation.Path) {
-		return false
+func ValidateRewriteOperation(operation rewrite.RewriteOperation) error {
+	if err := rewrite.ValidateOperation(operation); err != nil {
+		return err
 	}
-	if operation.Op == rewrite.OperationDelete {
-		return len(operation.Value) == 0
+	if operation.Op != rewrite.OperationReplaceBody {
+		return nil
 	}
-	if len(operation.Value) == 0 || !json.Valid(operation.Value) {
-		return false
+	var object map[string]json.RawMessage
+	if json.Unmarshal(operation.Value, &object) == nil {
+		return nil
 	}
-	return validTemplateValue(operation.Value)
-}
-
-func validParamsPointer(path string) bool {
-	if path != "/params" && !strings.HasPrefix(path, "/params/") {
-		return false
+	var template string
+	if json.Unmarshal(operation.Value, &template) == nil && strings.HasPrefix(template, "${") && strings.HasSuffix(template, "}") {
+		return nil
 	}
-	for token := range strings.SplitSeq(path[1:], "/") {
-		for index := 0; index < len(token); index++ {
-			if token[index] == '~' && (index+1 == len(token) || (token[index+1] != '0' && token[index+1] != '1')) {
-				return false
-			}
-		}
-	}
-	return true
-}
-
-func validTemplateValue(value json.RawMessage) bool {
-	var stringValue string
-	if json.Unmarshal(value, &stringValue) != nil {
-		return true
-	}
-	if !strings.Contains(stringValue, "${") {
-		return true
-	}
-	allowed := map[string]struct{}{"${identity.sub}": {}, "${identity.loginid}": {}, "${identity.issuer}": {}, "${identity.groups}": {}, "${request.id}": {}, "${request.route}": {}, "${request.request_id}": {}}
-	_, ok := allowed[stringValue]
-	return ok
+	return ErrInvalidRequest
 }
 
 func validUUID(value string) bool { return uuidPattern.MatchString(value) }

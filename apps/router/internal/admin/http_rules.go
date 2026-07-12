@@ -3,6 +3,7 @@ package admin
 import (
 	"encoding/json"
 	"net/http"
+	"sort"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -40,7 +41,7 @@ func (handler *HTTPHandler) createRule(writer http.ResponseWriter, request *http
 	routeID := chi.URLParam(request, "id")
 	write, err := decodeRuleWrite(request)
 	write.RouteID = routeID
-	if !validUUID(routeID) || err != nil || validateRuleWrite(write) != nil {
+	if !validUUID(routeID) || err != nil || validateRuleWrite(write, handler.dependencies.RewriteContext) != nil {
 		writeProblem(writer, request, http.StatusBadRequest, "invalid_request")
 		return
 	}
@@ -69,7 +70,7 @@ func (handler *HTTPHandler) updateRule(writer http.ResponseWriter, request *http
 	routeID, ruleID := chi.URLParam(request, "id"), chi.URLParam(request, "ruleID")
 	write, err := decodeRuleWrite(request)
 	write.ID, write.RouteID = ruleID, routeID
-	if !validUUID(routeID) || !validUUID(ruleID) || err != nil || validateRuleWrite(write) != nil {
+	if !validUUID(routeID) || !validUUID(ruleID) || err != nil || validateRuleWrite(write, handler.dependencies.RewriteContext) != nil {
 		writeProblem(writer, request, http.StatusBadRequest, "invalid_request")
 		return
 	}
@@ -164,6 +165,7 @@ type ruleResponse struct {
 	Version    int64               `json:"version"`
 	CreatedAt  time.Time           `json:"createdAt"`
 	UpdatedAt  time.Time           `json:"updatedAt"`
+	UsedClaims []string            `json:"usedClaims"`
 }
 
 func mapRule(rule RewriteRule) ruleResponse {
@@ -171,7 +173,7 @@ func mapRule(rule RewriteRule) ruleResponse {
 	for index, operation := range rule.Operations {
 		operations[index] = operationResponse{Op: operation.Op, Path: operation.Path, Value: operation.Value}
 	}
-	return ruleResponse{ID: rule.ID, RouteID: rule.RouteID, Name: rule.Name, Enabled: rule.Enabled, Priority: rule.Priority, Match: ruleMatchRequest{Method: rule.MatchMethod, Name: rule.MatchName}, Operations: operations, Version: rule.Version, CreatedAt: rule.CreatedAt, UpdatedAt: rule.UpdatedAt}
+	return ruleResponse{ID: rule.ID, RouteID: rule.RouteID, Name: rule.Name, Enabled: rule.Enabled, Priority: rule.Priority, Match: ruleMatchRequest{Method: rule.MatchMethod, Name: rule.MatchName}, Operations: operations, Version: rule.Version, CreatedAt: rule.CreatedAt, UpdatedAt: rule.UpdatedAt, UsedClaims: usedClaims(rule.Operations)}
 }
 func mapRules(rules []RewriteRule) []ruleResponse {
 	values := make([]ruleResponse, len(rules))
@@ -179,4 +181,22 @@ func mapRules(rules []RewriteRule) []ruleResponse {
 		values[index] = mapRule(rule)
 	}
 	return values
+}
+
+func usedClaims(operations []rewrite.RewriteOperation) []string {
+	values := make(map[string]struct{})
+	for _, operation := range operations {
+		for _, key := range templateReference.FindAllString(string(operation.Value), -1) {
+			values[key] = struct{}{}
+		}
+	}
+	keys := make([]string, 0, len(values))
+	for key := range values {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	if len(keys) > maxUsedClaims {
+		return keys[:maxUsedClaims]
+	}
+	return keys
 }
