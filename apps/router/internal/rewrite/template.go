@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"mcp-router/apps/router/internal/identity"
 )
 
 var templatePattern = regexp.MustCompile(`\$\{([^{}]+)\}`)
@@ -39,26 +41,45 @@ func validateTemplateString(value string) error {
 		if !knownTemplate(name) {
 			return ErrInvalidTemplate
 		}
-		if name == "identity.groups" && (match[0] != 0 || match[1] != len(value)) {
-			return ErrInvalidTemplate
-		}
 	}
 	return nil
 }
 
 func knownTemplate(name string) bool {
 	switch name {
-	case "identity.sub", "identity.loginid", "identity.issuer", "identity.groups", "request.id", "request.route", "request.request_id":
+	case "identity.sub", "identity.issuer", "identity.audience", "identity.loginid", "identity.username", "identity.email", "identity.groups", "identity.roles", "request.id", "request.route", "request.request_id":
 		return true
 	}
-	return false
+	return strings.HasPrefix(name, "claims.") && validClaimPath(strings.TrimPrefix(name, "claims."))
+}
+
+func validClaimPath(path string) bool {
+	if path == "" {
+		return false
+	}
+	for segment := range strings.SplitSeq(path, ".") {
+		if segment == "" || !(segment[0] == '_' || segment[0] >= 'a' && segment[0] <= 'z' || segment[0] >= 'A' && segment[0] <= 'Z') {
+			return false
+		}
+		for _, character := range segment {
+			if !(character == '_' || character == '-' || character >= 'a' && character <= 'z' || character >= 'A' && character <= 'Z' || character >= '0' && character <= '9') {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 type templateValues struct {
 	subject   string
-	loginID   string
 	issuer    string
+	audience  any
+	loginID   string
+	username  string
+	email     string
 	groups    []string
+	roles     []string
+	claims    map[string]any
 	requestID any
 	route     string
 	traceID   string
@@ -127,12 +148,16 @@ func (values templateValues) value(name string) (any, error) {
 		return values.loginID, nil
 	case "identity.issuer":
 		return values.issuer, nil
+	case "identity.audience":
+		return identity.CopyJSONValue(values.audience), nil
 	case "identity.groups":
-		groups := make([]any, len(values.groups))
-		for index, group := range values.groups {
-			groups[index] = group
-		}
-		return groups, nil
+		return stringsToJSON(values.groups), nil
+	case "identity.roles":
+		return stringsToJSON(values.roles), nil
+	case "identity.username":
+		return values.username, nil
+	case "identity.email":
+		return values.email, nil
 	case "request.id":
 		return values.requestID, nil
 	case "request.route":
@@ -140,13 +165,23 @@ func (values templateValues) value(name string) (any, error) {
 	case "request.request_id":
 		return values.traceID, nil
 	}
+	if path, found := strings.CutPrefix(name, "claims."); found {
+		if value, ok := identity.LookupClaim(values.claims, path); ok {
+			return identity.CopyJSONValue(value), nil
+		}
+	}
 	return nil, ErrInvalidTemplate
 }
 
-func (values templateValues) scalar(name string) (string, error) {
-	if name == "identity.groups" {
-		return "", ErrInvalidTemplate
+func stringsToJSON(values []string) []any {
+	result := make([]any, len(values))
+	for index, value := range values {
+		result[index] = value
 	}
+	return result
+}
+
+func (values templateValues) scalar(name string) (string, error) {
 	value, err := values.value(name)
 	if err != nil {
 		return "", err
@@ -159,5 +194,9 @@ func (values templateValues) scalar(name string) (string, error) {
 	case bool:
 		return strconv.FormatBool(typed), nil
 	}
-	return "", ErrInvalidTemplate
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return "", ErrInvalidTemplate
+	}
+	return string(encoded), nil
 }
