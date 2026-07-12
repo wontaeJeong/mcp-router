@@ -63,11 +63,12 @@ func composeApplication(ctx context.Context, config runtimeConfig, policy *secur
 	if err != nil {
 		return application{}, fmt.Errorf("load MCP OIDC configuration: %w", err)
 	}
+	rewriteContext := newRewriteContext(validatorConfig)
 	validator, err := authn.NewOIDCIDTokenValidator(validatorConfig, authn.WithHTTPPolicy(policy))
 	if err != nil {
 		return application{}, fmt.Errorf("create MCP token validator: %w", err)
 	}
-	adminHandler, err := newAdminHandler(ctx, config, policy, pool, routes, rules, rewriter)
+	adminHandler, err := newAdminHandler(ctx, config, policy, pool, routes, rules, rewriter, rewriteContext)
 	if err != nil {
 		return application{}, err
 	}
@@ -84,7 +85,11 @@ func composeApplication(ctx context.Context, config runtimeConfig, policy *secur
 	return application{handler: router, close: pool.Close}, nil
 }
 
-func newAdminHandler(ctx context.Context, config runtimeConfig, policy *security.Policy, pool *pgxpool.Pool, routes *store.RouteStore, rules *store.RewriteRuleStore, rewriter rewrite.Engine) (*admin.HTTPHandler, error) {
+func newRewriteContext(config authn.Config) admin.RewriteContext {
+	return admin.NewRewriteContext(config.RewriteAllowedClaims, config.RewriteDeniedClaims, config.RewriteAllowAllClaims)
+}
+
+func newAdminHandler(ctx context.Context, config runtimeConfig, policy *security.Policy, pool *pgxpool.Pool, routes *store.RouteStore, rules *store.RewriteRuleStore, rewriter rewrite.Engine, rewriteContext admin.RewriteContext) (*admin.HTTPHandler, error) {
 	oidcConfig := admin.OIDCConfigFromEnv(os.Getenv)
 	oidcContext := context.WithValue(ctx, oauth2.HTTPClient, policy.HTTPClient(10*time.Second))
 	oidcClient, err := admin.NewGoOIDCClient(oidcContext, oidcConfig)
@@ -110,7 +115,7 @@ func newAdminHandler(ctx context.Context, config runtimeConfig, policy *security
 	}
 	handler, err := admin.NewHTTPHandler(admin.HTTPDependencies{OIDC: oidcClient, OIDCConfig: oidcConfig,
 		States: admin.NewStateStore(admin.StateStoreConfig{}), Sessions: sessions, Routes: routes, Rules: rules,
-		Audit: store.NewAuditStore(pool), Connection: connection, Preview: preview})
+		Audit: store.NewAuditStore(pool), Connection: connection, Preview: preview, RewriteContext: rewriteContext})
 	if err != nil {
 		return nil, fmt.Errorf("create admin HTTP handler: %w", err)
 	}
