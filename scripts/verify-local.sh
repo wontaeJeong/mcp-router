@@ -64,6 +64,10 @@ verify_static_topology() {
       "Router MCP issuer is not canonical");
     assert(environment("router").ADMIN_OIDC_ISSUER === canonicalIssuer,
       "Router Admin issuer is not canonical");
+    assert(environment("router").MCP_ROUTER_LOCAL_PROFILE === "true",
+      "Router local profile is not enabled");
+    assert(environment("mock-mcp").MOCK_MCP_ENABLE_OBSERVATION === "true",
+      "Mock local observation is not enabled");
 
     const hosts = services.router?.extra_hosts ?? [];
     const hasHostGateway = Array.isArray(hosts)
@@ -123,9 +127,13 @@ verify_token() {
         const payload = Buffer.from(parts[1], "base64url").toString("utf8");
         const claims = JSON.parse(payload);
         if (claims.iss !== "http://keycloak.localhost:8180/realms/mcp-router-local" ||
-            typeof claims.sub !== "string" || claims.sub.length === 0 ||
-            claims.loginid !== "dev-user" ||
-            claims.preferred_username !== "dev-user") {
+             typeof claims.sub !== "string" || claims.sub.length === 0 ||
+             claims.loginid !== "dev-user" ||
+             claims.preferred_username !== "dev-user" ||
+             claims.department !== "engineering" ||
+             claims.employee_id !== "local-employee-1001" ||
+             !Array.isArray(claims.groups) || !claims.groups.includes("mcp-router-users") ||
+             !Array.isArray(claims.roles) || !claims.roles.includes("local-rewrite-user")) {
           throw new Error("unexpected local user claims");
         }
       } catch (error) {
@@ -174,20 +182,60 @@ verify_seed_idempotency() {
 
   seed_state=$(docker compose exec -T postgres sh -c '
     psql -qtAX -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "
-      SELECT
-        (SELECT count(*) FROM mcp_routes WHERE slug = '\''mock'\'') || '\''|\'' ||
-        (SELECT count(*) FROM rewrite_rules WHERE name = '\''Inject local requester metadata'\'') || '\''|\'' ||
-        (SELECT slug || '\''|\'' || upstream_url || '\''|\'' || upstream_auth_mode || '\''|\'' || enabled
-         FROM mcp_routes WHERE slug = '\''mock'\'');"
+      SELECT concat_ws(chr(124),
+        (SELECT count(*) FROM mcp_routes WHERE slug = \$q\$mock\$q\$),
+        (SELECT count(*) FROM rewrite_rules WHERE name = \$q\$Inject local requester metadata\$q\$),
+        (SELECT concat_ws(chr(124), slug, upstream_url, upstream_auth_mode, enabled)
+         FROM mcp_routes WHERE slug = \$q\$mock\$q\$));"
   ')
   case "$seed_state" in
-    '1|1|mock|http://mock-mcp:3000/mcp|none|true') ;;
+    '1|1|mock|http://mock-mcp:3000/mcp|none|t') ;;
     *) fail 'second seed did not preserve the expected route and rewrite configuration' ;;
   esac
 }
 
 verify_mock_and_inspector() {
   curl --fail --silent --show-error --max-time 10 http://localhost:3000/healthz >/dev/null
+  curl --fail --silent --show-error --max-time 10 \
+    --request POST \
+    --header 'Accept: application/json, text/event-stream' \
+    --header 'Content-Type: application/json' \
+    --header 'X-MCP-Router-Subject: local-test' \
+    --header 'X-MCP-Router-LoginID: local-test' \
+    --header 'X-MCP-Router-Groups: local-test' \
+    --header 'X-MCP-Router-Issuer: local-test' \
+    --header 'X-MCP-Router-Request-ID: local-test' \
+    --data '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
+    http://localhost:3000/mcp >/dev/null
+  curl --fail --silent --show-error --max-time 10 http://localhost:3000/local-test/observation \
+    | node -e '
+      let source = "";
+      process.stdin.setEncoding("utf8");
+      process.stdin.on("data", (chunk) => { source += chunk; });
+      process.stdin.on("end", () => {
+        try {
+          const observation = JSON.parse(source);
+          const expected = {
+            authorizationPresent: false,
+            routerSubjectPresent: true,
+            routerLoginIdPresent: true,
+            routerGroupsPresent: true,
+            routerIssuerPresent: true,
+            routerRequestIdPresent: true,
+          };
+          for (const [key, value] of Object.entries(expected)) {
+            if (observation[key] !== value) throw new Error("unexpected observation presence");
+          }
+        } catch (error) {
+          if (error instanceof SyntaxError || error instanceof TypeError ||
+              (error instanceof Error && error.message === "unexpected observation presence")) {
+            process.exitCode = 1;
+            return;
+          }
+          throw error;
+        }
+      });
+    ' || fail 'Mock observation does not prove Authorization stripping and trusted header presence'
   ./scripts/inspector-router.sh --cli http://localhost:8080/mcp/mock --transport http --method tools/list >/dev/null 2>&1 && fail 'Router Inspector lock was unexpectedly bypassed'
   lock_status=$?
   [ "$lock_status" = '2' ] || fail 'Router Inspector lock returned an unexpected status'
