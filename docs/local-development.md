@@ -36,7 +36,7 @@ Bootstrap endpoints:
 - Mock MCP health: `http://localhost:3000/healthz`
 - Mock MCP Streamable HTTP: `http://localhost:3000/mcp`
 
-The Router `/mcp/{slug}` handler intentionally returns 501 until the Integration Session wires Session A and B implementations.
+The Router accepts the public MCP endpoint at `http://localhost:8080/mcp/{slug}`. A registered route maps to its stored upstream URL without a generated MCP method path.
 
 ## Compose skeleton
 
@@ -45,7 +45,17 @@ make local
 make down
 ```
 
-Compose provides PostgreSQL, Keycloak, Router, Admin Web, and Mock MCP topology. The checked-in realm only creates the realm; Session D owns clients, claims, test users, seed data, and Inspector scripts.
+Compose provides PostgreSQL, Keycloak, Router, Admin Web, and Mock MCP topology with the local realm, test identities, seed data, and verification scripts.
+
+## Local rewrite E2E
+
+Run the isolated local verification after bootstrap:
+
+```bash
+make test-integration
+```
+
+This local-only command starts a fresh Keycloak, Router, and Mock MCP stack, then removes its containers, network, volume, temporary environment, and gateway configuration. It verifies ID-token denial, typed allowlisted-claim rewrite and deletion, `replace_body`, Admin preview and proxy parity, denied and missing claim rejection, Admin group denial, and removal of inbound `Authorization` before the Mock MCP request. Its evidence records statuses, hashes, booleans, and stable error labels only. It does not print or retain tokens, secrets, cookies, session IDs, full claims, header values, or full request arguments.
 
 ## Migrations
 

@@ -36,7 +36,7 @@ npx --yes pnpm@11.11.0 --filter @mcp-router/mock-mcp dev
 - Mock MCP health: `http://localhost:3000/healthz`
 - Mock MCP Streamable HTTP: `http://localhost:3000/mcp`
 
-Router `/mcp/{slug}` handler는 Integration Session이 Session A와 B 구현을 연결할 때까지 의도적으로 501을 반환합니다.
+Router는 `http://localhost:8080/mcp/{slug}`에서 public MCP endpoint를 받습니다. 등록된 route는 생성된 MCP method path 없이 저장된 업스트림 URL에 매핑됩니다.
 
 ## Compose 셸
 
@@ -45,7 +45,17 @@ make local
 make down
 ```
 
-Compose는 PostgreSQL, Keycloak, Router, Admin Web 및 Mock MCP topology를 제공합니다. 저장소에 포함한 realm은 realm만 만듭니다. client, claim, test user, seed data 및 Inspector script는 Session D가 소유합니다.
+Compose는 local realm, test identity, seed data, verification script와 함께 PostgreSQL, Keycloak, Router, Admin Web, Mock MCP topology를 제공합니다.
+
+## Local rewrite E2E
+
+bootstrap 후 격리된 local verification을 실행합니다.
+
+```bash
+make test-integration
+```
+
+이 local-only 명령은 fresh Keycloak, Router, Mock MCP stack을 시작한 뒤 container, network, volume, temporary environment, gateway configuration을 제거합니다. 이 명령은 ID token denial, typed allowlisted-claim rewrite 및 deletion, `replace_body`, Admin preview와 proxy parity, denied 및 missing claim rejection, Admin group denial, Mock MCP request 전에 인바운드 `Authorization` 제거를 검증합니다. evidence에는 status, hash, boolean, stable error label만 기록합니다. token, secret, cookie, session ID, full claim, header value 또는 full request argument를 출력하거나 보관하지 않습니다.
 
 ## 마이그레이션
 
