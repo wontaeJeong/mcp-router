@@ -4,6 +4,7 @@
 !.env.example
 .omo/
 .playwright-mcp/
+.codegraph/
 admin-bootstrap-*.png
 *.zip
 node_modules/
