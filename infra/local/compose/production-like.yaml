@@ -1,0 +1,15 @@
+services:
+  mock-mcp:
+    image: ${LOCAL_MOCK_MCP_IMAGE:?set LOCAL_MOCK_MCP_IMAGE}
+    build: !reset null
+    pull_policy: never
+
+  router:
+    image: ${LOCAL_ROUTER_IMAGE:?set LOCAL_ROUTER_IMAGE}
+    build: !reset null
+    pull_policy: never
+
+  admin-web:
+    image: ${LOCAL_ADMIN_WEB_IMAGE:?set LOCAL_ADMIN_WEB_IMAGE}
+    build: !reset null
+    pull_policy: never

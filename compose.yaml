@@ -3,6 +3,8 @@ name: mcp-router
 services:
   postgres:
     image: postgres:17-alpine
+    profiles: [dev, production-like]
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
@@ -18,14 +20,17 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.3
+    profiles: [dev, production-like]
+    restart: unless-stopped
     command: ["start-dev", "--import-realm", "--health-enabled=true"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?set KEYCLOAK_ADMIN}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD}
+      KC_HOSTNAME: http://keycloak.localhost:8180
     ports:
-      - "8180:8080"
+      - "127.0.0.1:8180:8080"
     healthcheck:
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000"]
+      test: ["CMD", "/bin/bash", "-c", "{ printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3; grep -q 'HTTP/1.[01] 200' <&3; } 3<>/dev/tcp/127.0.0.1/9000"]
       interval: 10s
       timeout: 5s
       retries: 30
@@ -37,10 +42,12 @@ services:
     build:
       context: .
       dockerfile: apps/mock-mcp/Dockerfile
+    profiles: [dev, production-like]
+    restart: unless-stopped
     environment:
       MOCK_MCP_PORT: "3000"
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/healthz',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
       interval: 5s
@@ -52,14 +59,33 @@ services:
     build:
       context: .
       dockerfile: apps/router/Dockerfile
+    profiles: [dev, production-like]
+    restart: unless-stopped
     environment:
-      MCP_ROUTER_LISTEN_ADDR: :8080
+      MCP_ROUTER_LISTEN_ADDR: ${MCP_ROUTER_LISTEN_ADDR:?set MCP_ROUTER_LISTEN_ADDR}
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
-      OIDC_ISSUER: ${OIDC_ISSUER:?set OIDC_ISSUER}
+      OIDC_ISSUER: http://keycloak.localhost:8180/realms/mcp-router-local
+      OIDC_ALLOWED_AUDIENCES: ${OIDC_ALLOWED_AUDIENCES:?set OIDC_ALLOWED_AUDIENCES}
+      OIDC_ALLOWED_ALGORITHMS: ${OIDC_ALLOWED_ALGORITHMS:?set OIDC_ALLOWED_ALGORITHMS}
+      OIDC_LOGIN_ID_CLAIM: ${OIDC_LOGIN_ID_CLAIM:?set OIDC_LOGIN_ID_CLAIM}
+      OIDC_GROUPS_CLAIM: ${OIDC_GROUPS_CLAIM:?set OIDC_GROUPS_CLAIM}
+      OIDC_CLOCK_SKEW: ${OIDC_CLOCK_SKEW:?set OIDC_CLOCK_SKEW}
+      OIDC_MAX_TOKEN_AGE: ${OIDC_MAX_TOKEN_AGE:?set OIDC_MAX_TOKEN_AGE}
+      ADMIN_OIDC_ISSUER: http://keycloak.localhost:8180/realms/mcp-router-local
+      ADMIN_OIDC_CLIENT_ID: ${ADMIN_OIDC_CLIENT_ID:?set ADMIN_OIDC_CLIENT_ID}
+      ADMIN_OIDC_CLIENT_SECRET: ${ADMIN_OIDC_CLIENT_SECRET:?set ADMIN_OIDC_CLIENT_SECRET}
+      ADMIN_OIDC_REDIRECT_URL: ${ADMIN_OIDC_REDIRECT_URL:?set ADMIN_OIDC_REDIRECT_URL}
+      ADMIN_ALLOWED_GROUPS: ${ADMIN_ALLOWED_GROUPS:?set ADMIN_ALLOWED_GROUPS}
+      ADMIN_GROUPS_CLAIM: ${ADMIN_GROUPS_CLAIM:?set ADMIN_GROUPS_CLAIM}
+      ADMIN_LOGIN_ID_CLAIM: ${ADMIN_LOGIN_ID_CLAIM:?set ADMIN_LOGIN_ID_CLAIM}
+      ADMIN_COOKIE_SECURE: ${ADMIN_COOKIE_SECURE:?set ADMIN_COOKIE_SECURE}
       MCP_ROUTER_SECRET_KEY: ${MCP_ROUTER_SECRET_KEY:?set MCP_ROUTER_SECRET_KEY}
-      ALLOW_PRIVATE_UPSTREAMS: ${ALLOW_PRIVATE_UPSTREAMS:-false}
+      ALLOW_PRIVATE_UPSTREAMS: ${ALLOW_PRIVATE_UPSTREAMS:?set ALLOW_PRIVATE_UPSTREAMS}
+      MCP_ROUTER_MAX_BODY_BYTES: ${MCP_ROUTER_MAX_BODY_BYTES:?set MCP_ROUTER_MAX_BODY_BYTES}
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
+    extra_hosts:
+      - "keycloak.localhost:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy
@@ -78,8 +104,10 @@ services:
     build:
       context: .
       dockerfile: apps/admin-web/Dockerfile
+    profiles: [dev, production-like]
+    restart: unless-stopped
     ports:
-      - "8081:8080"
+      - "127.0.0.1:8081:8080"
     depends_on:
       router:
         condition: service_healthy
