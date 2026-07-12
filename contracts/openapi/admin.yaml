@@ -70,6 +70,21 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/admin/rewrite-context-schema:
+    get:
+      summary: List safe rewrite template metadata
+      operationId: getRewriteContextSchema
+      responses:
+        '200':
+          description: Safe fixed and allowlisted rewrite template metadata without values
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewriteContextSchema'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/admin/routes:
     get:
       summary: List MCP routes
@@ -110,6 +125,10 @@ paths:
                 $ref: '#/components/schemas/Route'
         '409':
           $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/admin/routes/{id}:
     parameters:
       - $ref: '#/components/parameters/RouteID'
@@ -125,6 +144,8 @@ paths:
                 $ref: '#/components/schemas/Route'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
     put:
       summary: Update an MCP route
       operationId: updateRoute
@@ -135,7 +156,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RouteWrite'
+              $ref: '#/components/schemas/RouteUpdateWrite'
       responses:
         '200':
           description: Updated route
@@ -145,6 +166,10 @@ paths:
                 $ref: '#/components/schemas/Route'
         '409':
           $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
     delete:
       summary: Soft-disable an MCP route
       operationId: deleteRoute
@@ -156,6 +181,10 @@ paths:
           description: Route disabled
         '409':
           $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/admin/routes/{id}/connection-test:
     parameters:
       - $ref: '#/components/parameters/RouteID'
@@ -173,6 +202,10 @@ paths:
                 $ref: '#/components/schemas/ConnectionTestResult'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/admin/routes/{id}/rewrite-rules:
     parameters:
       - $ref: '#/components/parameters/RouteID'
@@ -190,6 +223,8 @@ paths:
                   $ref: '#/components/schemas/RewriteRule'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
     post:
       summary: Create a rewrite rule
       operationId: createRewriteRule
@@ -210,6 +245,10 @@ paths:
                 $ref: '#/components/schemas/RewriteRule'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/admin/routes/{id}/rewrite-rules/{ruleId}:
     parameters:
       - $ref: '#/components/parameters/RouteID'
@@ -234,6 +273,10 @@ paths:
                 $ref: '#/components/schemas/RewriteRule'
         '409':
           $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
     delete:
       summary: Delete a rewrite rule
       operationId: deleteRewriteRule
@@ -245,6 +288,10 @@ paths:
           description: Rewrite rule deleted
         '409':
           $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/admin/routes/{id}/rewrite-preview:
     parameters:
       - $ref: '#/components/parameters/RouteID'
@@ -268,6 +315,10 @@ paths:
                 $ref: '#/components/schemas/RewritePreviewResult'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/admin/audit-events:
     get:
       summary: List audit events
@@ -428,6 +479,12 @@ components:
           items:
             $ref: '#/components/schemas/Route'
         nextCursor: { type: [string, 'null'] }
+    RouteUpdateWrite:
+      allOf:
+        - $ref: '#/components/schemas/RouteWrite'
+        - type: object
+          properties:
+            version: { type: integer, format: int64, minimum: 1 }
     RewriteOperation:
       oneOf:
         - type: object
@@ -443,6 +500,17 @@ components:
           properties:
             op: { const: delete }
             path: { type: string }
+        - type: object
+          additionalProperties: false
+          required: [op, path, value]
+          properties:
+            op: { const: replace_body }
+            path: { const: '' }
+            value:
+              oneOf:
+                - type: object
+                - type: string
+                  pattern: '^\$\{[^{}]+\}$'
     RewriteRuleWrite:
       type: object
       additionalProperties: false
@@ -467,12 +535,16 @@ components:
       allOf:
         - $ref: '#/components/schemas/RewriteRuleWrite'
         - type: object
-          required: [id, routeId, createdAt, updatedAt]
+          required: [id, routeId, createdAt, updatedAt, usedClaims]
           properties:
             id: { type: string, format: uuid }
             routeId: { type: string, format: uuid }
             createdAt: { type: string, format: date-time }
             updatedAt: { type: string, format: date-time }
+            usedClaims:
+              type: array
+              maxItems: 32
+              items: { type: string }
     RewritePreviewRequest:
       type: object
       additionalProperties: false
@@ -481,14 +553,23 @@ components:
         identity:
           type: object
           additionalProperties: false
-          required: [sub, loginid, issuer, groups]
+          required: [sub, loginid, issuer]
           properties:
             sub: { type: string }
             loginid: { type: string }
             issuer: { type: string }
+            audience: true
+            username: { type: string }
+            email: { type: string }
             groups:
               type: array
               items: { type: string }
+            roles:
+              type: array
+              items: { type: string }
+            claims:
+              type: object
+              additionalProperties: true
         body:
           type: object
     RewritePreviewResult:
@@ -508,6 +589,24 @@ components:
         warnings:
           type: array
           items: { type: string }
+    RewriteContextSchema:
+      type: object
+      additionalProperties: false
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/RewriteContextSchemaEntry'
+    RewriteContextSchemaEntry:
+      type: object
+      additionalProperties: false
+      required: [key, label, type, description]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        type: { type: string, enum: [string, array, json] }
+        description: { type: string }
     ConnectionTestResult:
       type: object
       additionalProperties: false
