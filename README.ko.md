@@ -52,7 +52,13 @@ GET /admin/oidc/callback
 POST /admin/logout
 ```
 
-`/mcp/{slug}`는 MCP 메서드 경로를 합성하지 않고 등록된 업스트림 URL에 직접 매핑됩니다. 누락된 경로는 404를 반환하고 비활성 경로는 Session A 구현 후 503을 반환합니다.
+`/mcp/{slug}`는 MCP 메서드 경로를 합성하지 않고 등록된 업스트림 URL에 직접 매핑됩니다. 누락된 경로는 404를 반환하고 비활성 경로는 503을 반환합니다.
+
+## 검증된 identity 재작성
+
+Administrator는 route별 선언적 요청 본문 재작성 rule을 구성할 수 있습니다. rule은 인바운드 bearer token을 전달하지 않고 검증된 identity field 또는 명시적으로 allowlist에 넣은 OIDC claim을 JSON-RPC 본문에 주입할 수 있습니다. Admin API는 `GET /api/admin/rewrite-context-schema`에서 안전한 template metadata를 노출합니다. 각 `entries` item은 `key`, `label`, `type`, `description`을 포함하며 claim value, token 또는 policy value는 포함하지 않습니다.
+
+claim projection 설정과 template grammar는 `docs/ko/authentication.md`, rule 실행은 `docs/ko/architecture.md`, 검증된 local E2E 명령은 `docs/ko/local-development.md`를 참조하세요.
 
 ## 병렬 개발
 

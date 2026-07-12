@@ -52,7 +52,13 @@ GET /admin/oidc/callback
 POST /admin/logout
 ```
 
-`/mcp/{slug}` maps directly to a registered upstream URL without synthesizing MCP method paths. Missing routes return 404 and disabled routes return 503 after Session A is implemented.
+`/mcp/{slug}` maps directly to a registered upstream URL without synthesizing MCP method paths. Missing routes return 404 and disabled routes return 503.
+
+## Verified identity rewrites
+
+An Administrator can configure declarative request-body rewrite rules for a route. Rules can inject verified identity fields or explicitly allowlisted OIDC claims into JSON-RPC bodies without forwarding the inbound bearer token. The Admin API exposes safe template metadata at `GET /api/admin/rewrite-context-schema`; each `entries` item contains `key`, `label`, `type`, and `description`, never claim values, tokens, or policy values.
+
+See `docs/authentication.md` for claim-projection configuration and template grammar, `docs/architecture.md` for rule execution, and `docs/local-development.md` for the local verified E2E command.
 
 ## Parallel development
 
