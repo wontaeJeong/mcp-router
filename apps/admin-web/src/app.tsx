@@ -4,7 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Component, type ReactNode } from "react";
+import { Component, type ReactNode, useEffect, useState } from "react";
 import { Navigate, NavLink, Route, Routes } from "react-router-dom";
 
 import { type AdminIdentity, ApiError, adminApi } from "./api";
@@ -29,6 +29,16 @@ export function App() {
 }
 
 function SessionGate() {
+  const cache = useQueryClient();
+  const [loggedOut, setLoggedOut] = useState(false);
+  useEffect(() => {
+    if (loggedOut) cache.clear();
+  }, [cache, loggedOut]);
+  if (loggedOut) return <LoginState />;
+  return <SessionState onLogout={() => setLoggedOut(true)} />;
+}
+
+function SessionState({ onLogout }: { readonly onLogout: () => void }) {
   const session = useQuery({
     queryKey: ["identity"],
     queryFn: adminApi.getIdentity,
@@ -44,7 +54,7 @@ function SessionGate() {
     return <ErrorMessage error={session.error} />;
   if (session.data === undefined)
     return <DataState title="Administrator identity unavailable" />;
-  return <Shell identity={session.data} />;
+  return <Shell identity={session.data} onLogout={onLogout} />;
 }
 
 function LoginState() {
@@ -75,11 +85,16 @@ function ForbiddenState() {
   );
 }
 
-function Shell({ identity }: { readonly identity: AdminIdentity }) {
-  const cache = useQueryClient();
+function Shell({
+  identity,
+  onLogout,
+}: {
+  readonly identity: AdminIdentity;
+  readonly onLogout: () => void;
+}) {
   const logout = useMutation({
     mutationFn: () => adminApi.logout(identity.csrfToken),
-    onSuccess: () => cache.clear(),
+    onSuccess: onLogout,
   });
   return (
     <div className="app-shell">

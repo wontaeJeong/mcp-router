@@ -38,9 +38,7 @@ async function request<T>(request: Promise<T>): Promise<T> {
     return await request;
   } catch (error) {
     if (error instanceof HTTPError) {
-      const problem = problemSchema.safeParse(
-        await error.response.json().catch(() => null),
-      );
+      const problem = problemSchema.safeParse(error.data);
       if (problem.success)
         throw new ApiError(
           problem.data.status,
@@ -62,31 +60,29 @@ const query = (
 const segment = (value: string): string => encodeURIComponent(value);
 
 export const httpAdminApi: AdminApi = {
-  getIdentity: () => request(client.get("api/admin/me").json<AdminIdentity>()),
+  getIdentity: () => request(client.get("api/v1/me").json<AdminIdentity>()),
   logout: (csrfToken) =>
     request(
-      client
-        .post("api/admin/logout", mutation(csrfToken))
-        .then(() => undefined),
+      client.post("api/v1/logout", mutation(csrfToken)).then(() => undefined),
     ),
   listRoutes: (filter: RouteListFilter) =>
     request(
       client
-        .get("api/admin/routes", query({ ...filter, limit: 50 }))
+        .get("api/v1/mcps", query({ ...filter, limit: 50 }))
         .json<RoutePage>(),
     ),
   getRoute: (id) =>
-    request(client.get(`api/admin/routes/${segment(id)}`).json<Route>()),
+    request(client.get(`api/v1/mcps/${segment(id)}`).json<Route>()),
   createRoute: (input, csrfToken) =>
     request(
       client
-        .post("api/admin/routes", { ...mutation(csrfToken), json: input })
+        .post("api/v1/mcps", { ...mutation(csrfToken), json: input })
         .json<Route>(),
     ),
   updateRoute: (id, input, csrfToken) =>
     request(
       client
-        .put(`api/admin/routes/${segment(id)}`, {
+        .put(`api/v1/mcps/${segment(id)}`, {
           ...mutation(csrfToken),
           json: input,
         })
@@ -95,7 +91,7 @@ export const httpAdminApi: AdminApi = {
   deleteRoute: (id, version, csrfToken) =>
     request(
       client
-        .delete(`api/admin/routes/${segment(id)}`, {
+        .delete(`api/v1/mcps/${segment(id)}`, {
           ...mutation(csrfToken),
           searchParams: { version },
         })
@@ -104,28 +100,23 @@ export const httpAdminApi: AdminApi = {
   testConnection: (id, csrfToken) =>
     request(
       client
-        .post(
-          `api/admin/routes/${segment(id)}/connection-test`,
-          mutation(csrfToken),
-        )
+        .post(`api/v1/mcps/${segment(id)}/connection-test`, mutation(csrfToken))
         .json<ConnectionTestResult>(),
     ),
   getRewriteContextSchema: () =>
     request(
-      client
-        .get("api/admin/rewrite-context-schema")
-        .json<RewriteContextSchema>(),
+      client.get("api/v1/rewrite-context-schema").json<RewriteContextSchema>(),
     ),
   listRules: (id) =>
     request(
       client
-        .get(`api/admin/routes/${segment(id)}/rewrite-rules`)
+        .get(`api/v1/mcps/${segment(id)}/rewrite-rules`)
         .json<readonly RewriteRule[]>(),
     ),
   createRule: (id, input, csrfToken) =>
     request(
       client
-        .post(`api/admin/routes/${segment(id)}/rewrite-rules`, {
+        .post(`api/v1/mcps/${segment(id)}/rewrite-rules`, {
           ...mutation(csrfToken),
           json: input,
         })
@@ -134,25 +125,25 @@ export const httpAdminApi: AdminApi = {
   updateRule: (id, ruleId, input, csrfToken) =>
     request(
       client
-        .put(
-          `api/admin/routes/${segment(id)}/rewrite-rules/${segment(ruleId)}`,
-          { ...mutation(csrfToken), json: input },
-        )
+        .put(`api/v1/mcps/${segment(id)}/rewrite-rules/${segment(ruleId)}`, {
+          ...mutation(csrfToken),
+          json: input,
+        })
         .json<RewriteRule>(),
     ),
   deleteRule: (id, ruleId, version, csrfToken) =>
     request(
       client
-        .delete(
-          `api/admin/routes/${segment(id)}/rewrite-rules/${segment(ruleId)}`,
-          { ...mutation(csrfToken), searchParams: { version } },
-        )
+        .delete(`api/v1/mcps/${segment(id)}/rewrite-rules/${segment(ruleId)}`, {
+          ...mutation(csrfToken),
+          searchParams: { version },
+        })
         .then(() => undefined),
     ),
   preview: (id, input: RewritePreviewRequest, csrfToken) =>
     request(
       client
-        .post(`api/admin/routes/${segment(id)}/rewrite-preview`, {
+        .post(`api/v1/mcps/${segment(id)}/rewrite-preview`, {
           ...mutation(csrfToken),
           json: input,
         })
@@ -161,7 +152,7 @@ export const httpAdminApi: AdminApi = {
   listAuditEvents: (filter: AuditFilter) =>
     request(
       client
-        .get("api/admin/audit-events", query({ ...filter, limit: 50 }))
+        .get("api/v1/audit-events", query({ ...filter, limit: 50 }))
         .json<AuditEventPage>(),
     ),
 };

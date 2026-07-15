@@ -9,12 +9,11 @@ export const identity: AdminIdentity = {
 
 export const route: Route = {
   id: "b1234567-89ab-4cde-8123-456789abcdef",
-  slug: "weather",
+  mcpName: "weather",
   displayName: "Weather MCP",
   description: "Weather tools",
   upstreamUrl: "https://mcp.example.test/rpc",
   upstreamAuthMode: "static_bearer",
-  removeUpstreamSecret: false,
   secretConfigured: true,
   enabled: true,
   requestTimeoutMs: 15_000,

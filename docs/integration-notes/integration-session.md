@@ -4,21 +4,37 @@
 Admin Web from the Compose `admin-web` service at same-origin `/admin/` through
 the shared SSRF policy. The proxy removes browser cookies and Authorization
 before fetching static UI assets; `/admin/login`, `/admin/oidc/callback`, and
-`/api/admin/*` remain local Router handlers.
+`/api/v1/*` remain local Router handlers. Legacy `/api/admin/*` paths return
+404 without entering an Admin handler.
 
-## Required shared-contract updates
+## Resolved shared-contract updates
 
-1. Session A must extend `authn.isLocalIssuer` to recognize the documented
-   `keycloak.localhost` local-lab hostname. The present implementation accepts
-   `localhost`, loopback addresses, and single-label Docker names, but rejects
-   the exact `http://keycloak.localhost:8180/...` issuer forced by Compose.
-2. Session D must pass `MCP_ROUTER_LOCAL_PROFILE=true` to the local Router
-   Compose service. Integration rejects `ALLOW_PRIVATE_UPSTREAMS=true` or
-   `ADMIN_COOKIE_SECURE=false` unless this explicit local-only profile flag is
-   enabled. Production-like configuration must omit that flag.
+1. `authn.isLocalIssuer` recognizes the documented `keycloak.localhost`
+   local-lab hostname used by the canonical
+   `http://keycloak.localhost:8180/realms/mcp-router-local` issuer.
+2. The local Router Compose service passes `MCP_ROUTER_LOCAL_PROFILE=true`,
+   allowing the local-only `ALLOW_PRIVATE_UPSTREAMS=true` and
+   `ADMIN_COOKIE_SECURE=false` settings. Production-like configuration omits
+   that flag.
 
-These changes are needed before the documented local OIDC/Inspector acceptance
-checks can start successfully.
+The composed runtime and disposable integration runner exercise these settings
+with the PRD-only `/mock/mcp`, `/api/v1/*`, and same-origin `/admin/*` mounts.
+
+## Production Proxy Boundaries (2026-07-16)
+
+- The same-origin Admin Web proxy uses a dedicated exact-host transport policy
+  that permits its internal private service address. The MCP data plane and
+  Admin connection tests continue using the shared upstream policy, so
+  `ALLOW_PRIVATE_UPSTREAMS=false` remains effective in production.
+- `MCP_ROUTER_TRUSTED_PROXY_CIDRS` is a comma-separated deployment boundary for
+  Admin callback scheme reconstruction. The Router honors one exact
+  `X-Forwarded-Proto: http|https` value only when the immediate peer address is
+  in those CIDRs. An empty value trusts no proxy; deployment overlays must set
+  only their ingress-controller source CIDRs and must not use a public catch-all.
+- The Admin Web proxy removes browser credentials and every inbound
+  `X-MCP-Router-*` header before forwarding. Non-local startup rejects the
+  repository-known development encryption key without including key material
+  in the error.
 
 ## Rewrite Preview Parity (2026-07-12)
 

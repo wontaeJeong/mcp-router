@@ -9,7 +9,7 @@ Clients already authenticate with an external OIDC Provider and can obtain an ID
 
 ## Decision
 
-Accept `Authorization: Bearer <id_token>` on `/mcp/{slug}` and validate it using exact issuer OIDC Discovery/JWKS policy. Isolate validation behind `TokenValidator`. Name the mode OIDC ID Token Bearer Mode or Pre-Authenticated MCP Mode.
+Accept `Authorization: Bearer <id_token>` on `/{mcp_name}/mcp` and validate it using exact issuer OIDC Discovery/JWKS policy. Isolate validation behind `TokenValidator`. Name the mode OIDC ID Token Bearer Mode or Pre-Authenticated MCP Mode.
 
 Do not expose OAuth protected-resource metadata, authorization-server metadata, registration, authorization, or token endpoints.
 

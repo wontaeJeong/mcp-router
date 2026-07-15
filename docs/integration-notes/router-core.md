@@ -9,12 +9,13 @@ Wire the public MCP handler in this order:
 3. Construct `rewrite.NewEngine` with the Session B rewrite repository.
 4. Construct `proxy.NewForwarder` with that policy, the rewrite engine, and a credential provider. The forwarder always uses the policy-owned transport.
 5. Construct `routing.NewHandler` with the Session B route resolver and the proxy forwarder.
-6. Mount `authn.Middleware(validator)(routingHandler)` on the exact chi pattern `/mcp/{slug}` so malformed or multi-segment paths remain 404 without invoking authentication.
+6. Mount `authn.Middleware(validator)(routingHandler)` on the exact chi pattern `/{mcp_name}/mcp` so malformed or multi-segment paths remain 404 without invoking authentication. Remove the old `/mcp/{slug}` mount without adding an alias.
 
 `authn.Middleware` generates the request ID, removes every inbound
 `X-MCP-Router-*` header, validates the bearer ID token, stores the identity in
 the request context, and removes inbound `Authorization`. `routing.NewHandler`
-then parses exactly `/mcp/{slug}`, resolves the route, rejects missing or
+then parses exactly `/{mcp_name}/mcp`, validates `mcp_name` against the PRD name
+grammar and reserved-name list, resolves the route, rejects missing or
 disabled routes, and invokes the proxy.
 
 ## Required adapters
@@ -35,7 +36,7 @@ rewrite.Repository.ListEnabledByRouteID(ctx context.Context, routeID string) ([]
 ```
 
 The returned order is not trusted; the engine sorts enabled matching rules by
-ascending priority and then rule ID.
+ascending priority, creation time, and then rule ID.
 
 The proxy intentionally does not decrypt `routing.Route.EncryptedSecret`.
 Integration must provide a `proxy.CredentialProvider` that decrypts the route
@@ -73,7 +74,7 @@ private-upstream flag does not independently relax issuer URL validation.
 - authentication failure: 401 JSON with
   `WWW-Authenticate: Bearer realm="mcp-router"`
 
-The forwarder replaces `/mcp/{slug}` with the stored upstream path exactly,
+The forwarder replaces `/{mcp_name}/mcp` with the stored upstream path exactly,
 combines a stored upstream query with the inbound query, and preserves methods,
 request cancellation, response status/headers/trailers, MCP session/protocol
 headers, and unbuffered SSE delivery. It never forwards inbound authorization

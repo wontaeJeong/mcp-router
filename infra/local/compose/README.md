@@ -33,10 +33,12 @@ container hostname or `localhost` for that issuer. All published ports bind to
 `127.0.0.1`, so the local lab is unavailable to other machines. The Router maps
 `keycloak.localhost` to Docker's `host-gateway`, allowing it to use the same
 externally visible issuer URL from inside the Compose network. Before starting
-either profile, copy `.env.example` to an uncommitted `.env` and set nonempty
-`MCP_ROUTER_SECRET_KEY` and `ADMIN_OIDC_CLIENT_SECRET`; the latter must match
-the local Keycloak realm import.
+either profile, run `make init-local-env`. It creates an uncommitted `.env` and
+matching generated Keycloak import with random local-only secrets. `make dev`
+runs that target automatically.
 
-`/mcp/mock` and same-origin `/admin` on the Router remain Integration-owned.
-`cmd/router` is still bootstrap-only, so this topology does not claim that
-either endpoint is functional or wired to the mock service/Admin Web yet.
+The integrated Router exposes the seeded Mock MCP route at
+`http://localhost:8080/mock/mcp`, the Admin UI at same-origin `/admin/`, and
+the Admin API at `/api/v1/*`. The standalone Admin Web service on port `8081`
+is an internal local service. Earlier public and Admin API route shapes are not
+aliases and return 404.

@@ -9,8 +9,9 @@ var ErrInvalidDocument = errors.New("audit: document must be an object")
 
 var auditableFields = map[string]struct{}{
 	"description": {}, "displayName": {}, "enabled": {}, "id": {}, "matchMethod": {},
-	"matchName": {}, "name": {}, "priority": {}, "requestTimeoutMs": {}, "routeId": {},
-	"slug": {}, "upstreamAuthMode": {}, "upstreamUrl": {}, "version": {},
+	"matchName": {}, "mcpId": {}, "mcpName": {}, "name": {}, "priority": {},
+	"requestTimeoutMs": {}, "routeId": {}, "slug": {}, "upstreamAuthMode": {},
+	"upstreamUrl": {}, "version": {},
 }
 
 func RedactDocument(document json.RawMessage) (json.RawMessage, error) {

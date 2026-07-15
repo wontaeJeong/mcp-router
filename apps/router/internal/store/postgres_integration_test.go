@@ -13,6 +13,9 @@ func integrationPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
+		if os.Getenv("MCP_ROUTER_REQUIRE_POSTGRES_TESTS") == "1" {
+			t.Fatal("TEST_DATABASE_URL is required when PostgreSQL integration tests are requested")
+		}
 		t.Skip("TEST_DATABASE_URL is required for PostgreSQL integration tests")
 	}
 	pool, err := OpenPool(context.Background(), dsn)
@@ -26,13 +29,24 @@ func integrationPool(t *testing.T) *pgxpool.Pool {
 
 func resetSchema(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	down := migrationSQL(t, "000001_initial.down.sql")
-	up := migrationSQL(t, "000001_initial.up.sql")
-	if _, err := pool.Exec(context.Background(), down); err != nil {
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, migrationSQL(t, "000003_routable_mcp_names.down.sql")); err != nil {
+		t.Fatalf("migrate 000003 down: %v", err)
+	}
+	if _, err := pool.Exec(ctx, migrationSQL(t, "000002_rewrite_rule_invariants.down.sql")); err != nil {
+		t.Fatalf("migrate 000002 down: %v", err)
+	}
+	if _, err := pool.Exec(ctx, migrationSQL(t, "000001_initial.down.sql")); err != nil {
 		t.Fatalf("migrate down: %v", err)
 	}
-	if _, err := pool.Exec(context.Background(), up); err != nil {
+	if _, err := pool.Exec(ctx, migrationSQL(t, "000001_initial.up.sql")); err != nil {
 		t.Fatalf("migrate up: %v", err)
+	}
+	if _, err := pool.Exec(ctx, migrationSQL(t, "000002_rewrite_rule_invariants.up.sql")); err != nil {
+		t.Fatalf("migrate 000002 up: %v", err)
+	}
+	if _, err := pool.Exec(ctx, migrationSQL(t, "000003_routable_mcp_names.up.sql")); err != nil {
+		t.Fatalf("migrate 000003 up: %v", err)
 	}
 }
 
@@ -50,6 +64,12 @@ func TestMigration_round_trips_down_and_up(t *testing.T) {
 	pool := integrationPool(t)
 	ctx := context.Background()
 
+	if _, err := pool.Exec(ctx, migrationSQL(t, "000003_routable_mcp_names.down.sql")); err != nil {
+		t.Fatalf("migrate 000003 down: %v", err)
+	}
+	if _, err := pool.Exec(ctx, migrationSQL(t, "000002_rewrite_rule_invariants.down.sql")); err != nil {
+		t.Fatalf("migrate 000002 down: %v", err)
+	}
 	if _, err := pool.Exec(ctx, migrationSQL(t, "000001_initial.down.sql")); err != nil {
 		t.Fatalf("migrate down: %v", err)
 	}
@@ -62,5 +82,11 @@ func TestMigration_round_trips_down_and_up(t *testing.T) {
 	}
 	if _, err := pool.Exec(ctx, migrationSQL(t, "000001_initial.up.sql")); err != nil {
 		t.Fatalf("migrate up again: %v", err)
+	}
+	if _, err := pool.Exec(ctx, migrationSQL(t, "000002_rewrite_rule_invariants.up.sql")); err != nil {
+		t.Fatalf("migrate 000002 up again: %v", err)
+	}
+	if _, err := pool.Exec(ctx, migrationSQL(t, "000003_routable_mcp_names.up.sql")); err != nil {
+		t.Fatalf("migrate 000003 up again: %v", err)
 	}
 }

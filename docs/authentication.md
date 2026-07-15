@@ -54,7 +54,7 @@ Admin sessions are server-side. The browser stores only an opaque session ID, Po
 
 ## Separation rules
 
-- An Admin session cookie never authenticates `/mcp/{slug}`.
+- An Admin session cookie never authenticates `/{mcp_name}/mcp`.
 - An MCP bearer token never becomes an Admin session.
 - Tokens, cookies, session IDs, Authorization headers, full claims, and OIDC client secrets never enter logs or audit data.
 - Claim projection configuration and the rewrite-context schema are metadata, not a claim-value API. The schema endpoint never returns claims, tokens, or full policy values.

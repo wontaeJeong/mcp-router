@@ -1,0 +1,78 @@
+#!/usr/bin/env sh
+set -eu
+
+fail() {
+  printf 'local contract check failed: %s\n' "$1" >&2
+  exit 1
+}
+
+temp_dir=$(mktemp -d)
+trap 'rm -rf "$temp_dir"' EXIT HUP INT TERM
+env_file="$temp_dir/local.env"
+keycloak_dir="$temp_dir/keycloak"
+generator_output=$(LOCAL_ENV_FILE="$env_file" LOCAL_KEYCLOAK_DIR="$keycloak_dir" ./scripts/init-local-env.sh)
+
+while IFS='=' read -r key value; do
+  case "$key" in
+    POSTGRES_PASSWORD|ADMIN_OIDC_CLIENT_SECRET|MCP_ROUTER_SECRET_KEY|KEYCLOAK_ADMIN_PASSWORD)
+      [ -n "$value" ] || fail "$key was not generated"
+      case "$generator_output" in
+        *"$value"*) fail 'local environment generator printed a secret' ;;
+      esac
+      ;;
+  esac
+done < "$env_file"
+
+for target in bootstrap dev down clean clean-all logs status migrate seed token inspector inspector-cli-list inspector-cli-call test test-integration test-inspector; do
+  make -n "$target" >/dev/null 2>&1 || fail "Make target $target is missing or cannot be rendered"
+done
+
+grep -q 'http://127.0.0.1:8080/mock/mcp' Makefile || fail 'Router Inspector does not use the IPv4 /mock/mcp endpoint'
+grep -q 'pnpm --dir infra/local/inspector exec mcp-inspector --cli' scripts/test-inspector.sh || fail 'Inspector acceptance does not use the required pinned CLI command'
+grep -q 'MCP_ROUTER_INSPECTOR_ACCEPTANCE=1' Makefile || fail 'Inspector acceptance target does not select the disposable integration driver'
+grep -q '/api/v1/me' scripts/test-integration.mjs || fail 'integration driver does not use /api/v1'
+
+if grep -E '/mcp/mock|/api/admin' Makefile scripts/inspector-router.sh scripts/test-integration.mjs scripts/verify-local.sh >/dev/null; then
+  fail 'Session D scripts still contain a legacy public path'
+fi
+
+grep -q '^MCP_ROUTER_SECRET_KEY=$' .env.example || fail '.env.example must not contain a usable Router secret'
+grep -q '^ADMIN_OIDC_CLIENT_SECRET=$' .env.example || fail '.env.example must not contain a usable Admin client secret'
+test -x scripts/init-local-env.sh || fail 'local environment generator is missing or not executable'
+
+docker compose --env-file "$env_file" --profile dev config --format json | node -e '
+  const config = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+  const test = config.services?.["admin-web"]?.healthcheck?.test;
+  const expected = ["CMD", "curl", "--fail", "--silent", "--show-error", "--output", "/dev/null", "http://127.0.0.1:8080/admin/index.html"];
+  if (JSON.stringify(test) !== JSON.stringify(expected)) process.exit(1);
+' || fail 'Admin Web healthcheck does not probe its successful non-root /admin surface'
+
+if grep -q 'local-test-password' scripts/test-integration.mjs; then
+  fail 'integration driver assumes a fixed Keycloak bootstrap password'
+fi
+grep -q 'process.env.KEYCLOAK_ADMIN_PASSWORD' scripts/test-integration.mjs || fail 'integration driver does not consume the generated Keycloak bootstrap password'
+grep -q '000002_rewrite_rule_invariants.up.sql' scripts/migrate.sh || fail 'local migration wrapper does not apply the required schema migration'
+node -e '
+  const source = require("node:fs").readFileSync("scripts/migrate.sh", "utf8");
+  const down = source.indexOf("down)");
+  const versionThree = source.indexOf("000003_routable_mcp_names.down.sql", down);
+  const versionTwo = source.indexOf("000002_rewrite_rule_invariants.down.sql", down);
+  const versionOne = source.indexOf("000001_initial.down.sql", down);
+  if (!(down < versionThree && versionThree < versionTwo && versionTwo < versionOne)) process.exit(1);
+' || fail 'local migration wrapper does not revert 000003, 000002, and 000001 in reverse order'
+grep -q "pg_advisory_xact_lock(hashtext('mcp-router-migrations'))" scripts/migrate.sh || fail 'local migration wrapper does not use the Router migration advisory lock'
+grep -q 'ON CONFLICT (route_id, btrim(name))' scripts/seed.sql || fail 'local seed does not match the normalized rewrite-rule uniqueness constraint'
+
+node -e '
+  const source = require("node:fs").readFileSync("scripts/test-integration.sh", "utf8");
+  const dependencies = source.indexOf("postgres keycloak mock-mcp admin-web mock-gateway");
+  const migration = source.indexOf("./scripts/migrate.sh up");
+  const seed = source.indexOf("./scripts/seed.sh");
+  const router = source.indexOf("up --build --detach --wait --wait-timeout 180", dependencies + 1);
+  const driver = source.indexOf("node ./scripts/test-integration.mjs");
+  if (!(dependencies < migration && migration < seed && seed < router && router < driver)) process.exit(1);
+' || fail 'integration wrapper does not migrate and seed dependencies before waiting for Router readiness'
+
+./scripts/test-integration-wrapper.sh
+
+printf '%s\n' 'local contract check passed'

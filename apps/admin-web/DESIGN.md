@@ -39,5 +39,4 @@
 
 ## 6. Accepted Debt
 
-- The current OpenAPI contract models `upstreamSecret` as an open object. The UI submits `{ bearerToken }` or `{ headers }` as a write-only value; integration must align Session B's parser and document these variants explicitly before release.
 - No icon package is a dependency; compact text labels are used instead of decorative icons.

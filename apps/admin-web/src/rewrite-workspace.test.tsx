@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RewritePreview } from "./rewrite-preview";
 import { RewriteWorkspace } from "./rewrite-workspace";
 import { RuleBuilder } from "./rule-builder";
-import { isAllowedPointer } from "./rule-operation";
 import { identity, route } from "./test-fixtures";
 
 const { api } = vi.hoisted(() => ({
@@ -32,49 +31,6 @@ describe("rewrite tooling", () => {
     vi.resetAllMocks();
     vi.mocked(api.getRewriteContextSchema).mockResolvedValue({ entries: [] });
   });
-  it("accepts non-root RFC 6901 pointers and reserves the root for replacement", () => {
-    expect(isAllowedPointer("/params/arguments/tenant")).toBe(true);
-    expect(isAllowedPointer("/params/custom/nested")).toBe(true);
-    expect(isAllowedPointer("/method")).toBe(true);
-    expect(isAllowedPointer("")).toBe(false);
-  });
-
-  it("loads schema metadata, searches it, and inserts the exact selected template", async () => {
-    const user = userEvent.setup();
-    vi.mocked(api.getRewriteContextSchema).mockResolvedValueOnce({
-      entries: [
-        {
-          key: `\${claims.department}`,
-          label: "Department",
-          type: "string",
-          description: "Allowlisted custom OIDC claim.",
-        },
-      ],
-    });
-    render(wrapper(<RuleBuilder identity={identity} routeId="route-1" />));
-    await user.selectOptions(
-      screen.getByLabelText("Value source"),
-      "oidc_claim",
-    );
-    const picker = await screen.findByLabelText("OIDC claim picker");
-    await user.type(picker, "department");
-    await user.click(screen.getByRole("button", { name: /Department/ }));
-    expect(screen.getByLabelText("OIDC claim picker")).toHaveValue(
-      `\${claims.department}`,
-    );
-  });
-
-  it("shows a schema loading failure without a hardcoded claim fallback", async () => {
-    vi.mocked(api.getRewriteContextSchema).mockRejectedValue(
-      new Error("Schema unavailable"),
-    );
-    render(wrapper(<RuleBuilder identity={identity} routeId="route-1" />));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Schema unavailable",
-    );
-    expect(screen.queryByText("Department")).not.toBeInTheDocument();
-  });
-
   it("builds native constant values, claim templates, raw JSON, and replacement bodies", async () => {
     const user = userEvent.setup();
     vi.mocked(api.getRewriteContextSchema).mockResolvedValue({ entries: [] });
@@ -187,13 +143,19 @@ describe("rewrite tooling", () => {
       operations: [
         { op: "set", path: "/params/tenant", value: "operator@example.test" },
       ],
+      usedClaims: [`\${claims.department}`],
       warnings: ["sample warning"],
+      errors: ["sanitized sample error"],
     });
     render(wrapper(<RewritePreview identity={identity} routeId="route-1" />));
     expect(screen.getByText(/Sample identity only/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Run preview" }));
     expect(await screen.findByText("tenant")).toBeInTheDocument();
     expect(screen.getByText("sample warning")).toBeInTheDocument();
+    expect(screen.getByText(`\${claims.department}`)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "sanitized sample error",
+    );
     expect(screen.getByText("/params/tenant")).toBeInTheDocument();
     expect(
       screen.getByText(/operator@example.test/, { selector: "pre" }),

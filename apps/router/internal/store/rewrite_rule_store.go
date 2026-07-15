@@ -63,6 +63,9 @@ func (store *RewriteRuleStore) Update(ctx context.Context, write admin.RewriteRu
 	if errors.Is(err, pgx.ErrNoRows) {
 		return admin.RewriteRule{}, admin.ErrConflict
 	}
+	if isUniqueViolation(err) {
+		return admin.RewriteRule{}, admin.ErrConflict
+	}
 	return rule, err
 }
 
@@ -82,12 +85,17 @@ func (store *RewriteRuleStore) ListEnabledByRouteID(ctx context.Context, routeID
 	if err != nil {
 		return nil, err
 	}
+	return projectRewriteRules(rules), nil
+}
+
+func projectRewriteRules(rules []admin.RewriteRule) []rewrite.RewriteRule {
 	result := make([]rewrite.RewriteRule, len(rules))
 	for index, rule := range rules {
 		result[index] = rewrite.RewriteRule{ID: rule.ID, RouteID: rule.RouteID, Name: rule.Name, Enabled: rule.Enabled,
-			Priority: rule.Priority, MatchMethod: rule.MatchMethod, MatchName: rule.MatchName, Operations: rule.Operations, Version: rule.Version}
+			Priority: rule.Priority, MatchMethod: rule.MatchMethod, MatchName: rule.MatchName, Operations: rule.Operations,
+			Version: rule.Version, CreatedAt: rule.CreatedAt}
 	}
-	return result, nil
+	return result
 }
 
 func (store *RewriteRuleStore) list(ctx context.Context, sql string, routeID string) ([]admin.RewriteRule, error) {
@@ -150,7 +158,7 @@ type persistedOperation struct {
 }
 
 func marshalOperations(operations []rewrite.RewriteOperation) ([]byte, error) {
-	if len(operations) == 0 {
+	if err := rewrite.ValidateRule(rewrite.RewriteRule{Operations: operations}); err != nil {
 		return nil, admin.ErrInvalidRule
 	}
 	persisted := make([]persistedOperation, len(operations))
@@ -191,9 +199,9 @@ func nullString(value string) *string {
 }
 
 const ruleFields = `id, route_id, name, enabled, priority, match_method, match_name, operations, version, created_at, updated_at`
-const createRuleSQL = `INSERT INTO rewrite_rules (id, route_id, name, enabled, priority, match_method, match_name, operations) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING ` + ruleFields
+const createRuleSQL = `INSERT INTO rewrite_rules (id, route_id, name, enabled, priority, match_method, match_name, operations) VALUES ($1, $2, btrim($3), $4, $5, $6, $7, $8) RETURNING ` + ruleFields
 const getRuleSQL = `SELECT ` + ruleFields + ` FROM rewrite_rules WHERE route_id = $1 AND id = $2`
-const listRulesSQL = `SELECT ` + ruleFields + ` FROM rewrite_rules WHERE route_id = $1 ORDER BY priority ASC, id ASC`
-const listEnabledRulesSQL = `SELECT ` + ruleFields + ` FROM rewrite_rules WHERE route_id = $1 AND enabled = TRUE ORDER BY priority ASC, id ASC`
-const updateRuleSQL = `UPDATE rewrite_rules SET name = $3, enabled = $4, priority = $5, match_method = $6, match_name = $7, operations = $8, version = version + 1, updated_at = now() WHERE id = $1 AND route_id = $2 AND version = $9 RETURNING ` + ruleFields
+const listRulesSQL = `SELECT ` + ruleFields + ` FROM rewrite_rules WHERE route_id = $1 ORDER BY priority ASC, created_at ASC, id ASC`
+const listEnabledRulesSQL = `SELECT ` + ruleFields + ` FROM rewrite_rules WHERE route_id = $1 AND enabled = TRUE ORDER BY priority ASC, created_at ASC, id ASC`
+const updateRuleSQL = `UPDATE rewrite_rules SET name = btrim($3), enabled = $4, priority = $5, match_method = $6, match_name = $7, operations = $8, version = version + 1, updated_at = now() WHERE id = $1 AND route_id = $2 AND version = $9 RETURNING ` + ruleFields
 const deleteRuleSQL = `DELETE FROM rewrite_rules WHERE route_id = $1 AND id = $2 AND version = $3`

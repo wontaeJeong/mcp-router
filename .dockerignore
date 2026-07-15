@@ -1,6 +1,12 @@
 .git
+.codegraph
 .omo
 .playwright-mcp
+.env
+.env.*
+!.env.example
+infra/local/generated
+**/*.sock
 node_modules
 **/node_modules
 **/dist

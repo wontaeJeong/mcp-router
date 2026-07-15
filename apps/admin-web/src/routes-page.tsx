@@ -8,6 +8,7 @@ import {
   type Route,
   type RouteWrite,
 } from "./api";
+import { publicMcpPath } from "./public-route";
 import { ConflictNotice, RouteForm } from "./route-form";
 import { Button, DataState, ErrorMessage, Panel, Status } from "./ui";
 
@@ -38,7 +39,7 @@ export function RoutesPage({ identity }: { readonly identity: AdminIdentity }) {
   });
   const visible =
     routes.data?.items.filter((route) =>
-      `${route.slug} ${route.displayName} ${route.upstreamUrl}`
+      `${route.mcpName} ${route.displayName} ${route.upstreamUrl}`
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
     ) ?? [];
@@ -141,12 +142,13 @@ function RouteRow({
   readonly route: Route;
 }) {
   const cache = useQueryClient();
+  const publicEndpoint = `${window.location.origin}${publicMcpPath(route.mcpName)}`;
   const disable = useMutation({
     mutationFn: () =>
       adminApi.updateRoute(
         route.id,
         {
-          slug: route.slug,
+          mcpName: route.mcpName,
           displayName: route.displayName,
           description: route.description,
           upstreamUrl: route.upstreamUrl,
@@ -171,13 +173,10 @@ function RouteRow({
         <Link to={`/routes/${route.id}`}>
           <strong>{route.displayName}</strong>
         </Link>
-        <code>{route.slug}</code>
+        <code>{route.mcpName}</code>
       </div>
-      <code
-        data-label="Public endpoint"
-        title={`${window.location.origin}/mcp/${route.slug}`}
-      >
-        {window.location.origin}/mcp/{route.slug}
+      <code data-label="Public endpoint" title={publicEndpoint}>
+        {publicEndpoint}
       </code>
       <code data-label="Upstream URL" title={route.upstreamUrl}>
         {route.upstreamUrl}

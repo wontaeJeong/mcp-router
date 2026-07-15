@@ -3,6 +3,7 @@ package proxy
 import (
 	"bufio"
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -36,14 +37,12 @@ func TestForwarder_flushesSSEWithoutBuffering(t *testing.T) {
 		}
 	}))
 	defer upstream.Close()
-	forwarder := newTestForwarder(t, nil)
-	frontend := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-		forwarder.Forward(request.Context(), response, Request{HTTPRequest: request, Route: routing.Route{UpstreamURL: upstream.URL, UpstreamAuthMode: routing.UpstreamAuthNone}})
-	}))
+	route := routing.Route{ID: "route-1", Slug: "example", UpstreamURL: upstream.URL, UpstreamAuthMode: routing.UpstreamAuthNone, Enabled: true}
+	frontend := httptest.NewServer(newRoutingTestHandler(route, newTestForwarder(t, nil)))
 	defer frontend.Close()
 
 	// When
-	response, err := frontend.Client().Get(frontend.URL)
+	response, err := frontend.Client().Get(frontend.URL + "/example/mcp")
 	if err != nil {
 		t.Fatalf("GET proxy: %v", err)
 	}
@@ -67,13 +66,11 @@ func TestForwarder_propagatesClientCancellation(t *testing.T) {
 		close(canceled)
 	}))
 	defer upstream.Close()
-	forwarder := newTestForwarder(t, nil)
-	frontend := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-		forwarder.Forward(request.Context(), response, Request{HTTPRequest: request, Route: routing.Route{UpstreamURL: upstream.URL, UpstreamAuthMode: routing.UpstreamAuthNone}})
-	}))
+	route := routing.Route{ID: "route-1", Slug: "example", UpstreamURL: upstream.URL, UpstreamAuthMode: routing.UpstreamAuthNone, Enabled: true}
+	frontend := httptest.NewServer(newRoutingTestHandler(route, newTestForwarder(t, nil)))
 	defer frontend.Close()
 	ctx, cancel := context.WithCancel(context.Background())
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, frontend.URL, nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, frontend.URL+"/example/mcp", nil)
 	if err != nil {
 		t.Fatalf("new request: %v", err)
 	}
@@ -99,7 +96,10 @@ func TestForwarder_propagatesClientCancellation(t *testing.T) {
 		t.Fatal("upstream request context was not canceled")
 	}
 	select {
-	case <-done:
+	case requestErr := <-done:
+		if !errors.Is(requestErr, context.Canceled) {
+			t.Fatalf("client request error = %v, want context canceled", requestErr)
+		}
 	case <-time.After(time.Second):
 		t.Fatal("client request did not return after cancellation")
 	}
@@ -151,7 +151,8 @@ func TestForwarder_appliesStaticHeadersWithoutOverridingTrustedIdentity(t *testi
 		maxBodyBytes: rewrite.DefaultMaxBodyBytes,
 	}
 	request := httptest.NewRequest(http.MethodGet, "/mcp/example", nil)
-	request.Header.Set("Connection", "X-Upstream-Key, X-MCP-Router-Subject")
+	request.Header.Set("X-Upstream-Key", "attacker")
+	request.Header.Set("Connection", "X-MCP-Router-Subject")
 	response := httptest.NewRecorder()
 
 	// When
@@ -159,7 +160,10 @@ func TestForwarder_appliesStaticHeadersWithoutOverridingTrustedIdentity(t *testi
 
 	// Then
 	headers := <-seen
-	if headers.Get("X-Upstream-Key") != "secret" || headers.Get("X-MCP-Router-Subject") != "subject-1" {
+	if values := headers.Values("X-Upstream-Key"); len(values) != 1 || values[0] != "secret" {
+		t.Fatalf("upstream credential header = %v", values)
+	}
+	if headers.Get("X-MCP-Router-Subject") != "subject-1" {
 		t.Fatalf("upstream headers = %v", headers)
 	}
 }

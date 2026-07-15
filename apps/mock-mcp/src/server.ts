@@ -41,7 +41,9 @@ type CreateAppOptions = {
 };
 
 export function createApp(options: CreateAppOptions = {}) {
-  const app = createMcpExpressApp();
+  const app = createMcpExpressApp({
+    allowedHosts: ["127.0.0.1", "localhost", "[::1]", "mock-mcp"],
+  });
   let latestObservation: RequestObservation | undefined;
   if (options.observe !== undefined) {
     app.get("/local-test/observation", (_request, response) => {

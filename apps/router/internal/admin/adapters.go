@@ -77,7 +77,9 @@ type PreviewResult struct {
 	Before       json.RawMessage
 	After        json.RawMessage
 	Operations   []rewrite.RewriteOperation
+	UsedClaims   []string
 	Warnings     []string
+	Errors       []string
 }
 
 type Previewer interface {
@@ -103,12 +105,17 @@ func (previewer *RewritePreviewer) Preview(ctx context.Context, request PreviewR
 		return PreviewResult{}, fmt.Errorf("get preview route: %w", err)
 	}
 	result, err := previewer.engine.Rewrite(ctx, rewrite.Request{Body: request.Body, Identity: request.Identity,
-		Route: routing.Route{ID: route.ID, Slug: route.Slug, DisplayName: route.DisplayName, Description: route.Description,
-			UpstreamURL: route.UpstreamURL, UpstreamAuthMode: route.UpstreamAuthMode, Enabled: route.Enabled,
-			RequestTimeout: route.RequestTimeout, Version: route.Version}, RequestID: "admin-preview"})
+		Route: adminRouteToRoutingRoute(route), RequestID: "admin-preview"})
 	if err != nil {
 		return PreviewResult{}, fmt.Errorf("preview rewrite: %w", err)
 	}
 	return PreviewResult{MatchedRules: result.MatchedRules, Before: append(json.RawMessage(nil), request.Body...),
-		After: append(json.RawMessage(nil), result.Body...), Operations: result.Operations, Warnings: []string{}}, nil
+		After: append(json.RawMessage(nil), result.Body...), Operations: result.Operations, UsedClaims: usedClaims(result.Operations),
+		Warnings: append([]string{}, result.Warnings...), Errors: []string{}}, nil
+}
+
+func adminRouteToRoutingRoute(route Route) routing.Route {
+	return routing.Route{ID: route.ID, Slug: route.Slug, DisplayName: route.DisplayName, Description: route.Description,
+		UpstreamURL: route.UpstreamURL, UpstreamAuthMode: route.UpstreamAuthMode, Enabled: route.Enabled,
+		RequestTimeout: route.RequestTimeout, Version: route.Version}
 }

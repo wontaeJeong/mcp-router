@@ -27,7 +27,7 @@
       "protocol": "openid-connect",
       "publicClient": false,
       "clientAuthenticatorType": "client-secret",
-      "secret": "local-development-only-admin-client-secret",
+      "secret": "__ADMIN_OIDC_CLIENT_SECRET__",
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,

@@ -1,13 +1,12 @@
 # Local Keycloak realm
 
-`mcp-router-local-realm.json` is a deterministic, disposable development-only
-realm import for Keycloak 26.3. It defines only the test users, clients, and
-claims needed by the local MCP Router profile; its passwords and confidential
-client secret must never be reused outside local development.
+`mcp-router-local-realm.json` is a template for a deterministic, disposable
+development-only realm import for Keycloak 26.3. `make init-local-env` writes
+the uncommitted import under `infra/local/generated/keycloak` with a random
+confidential client secret shared only with the generated `.env`.
 
-Set `ADMIN_OIDC_CLIENT_SECRET` in the uncommitted local `.env` to the
-development-only secret configured for `mcp-router-admin` in the import. The
-router requires that value to be nonempty, and the client supports only
+Do not replace or commit the template placeholder. The router requires the
+generated value to be nonempty, and the client supports only
 Authorization Code with PKCE S256 at
 `http://localhost:8080/admin/oidc/callback`.
 

@@ -11,12 +11,47 @@ func ValidateRule(rule RewriteRule) error {
 	if len(rule.Operations) == 0 {
 		return ErrInvalidRule
 	}
+	if len(rule.Operations) != 1 {
+		for _, operation := range rule.Operations {
+			if operation.Op == OperationReplaceBody {
+				return ErrInvalidRule
+			}
+		}
+	}
+	deletedPaths := make([][]string, 0, len(rule.Operations))
 	for _, operation := range rule.Operations {
 		if err := ValidateOperation(operation); err != nil {
 			return err
 		}
+		if operation.Op == OperationReplaceBody {
+			continue
+		}
+		path, err := parsePath(operation.Path)
+		if err != nil {
+			return err
+		}
+		for _, deletedPath := range deletedPaths {
+			if isDescendantPath(path, deletedPath) {
+				return ErrMutationConflict
+			}
+		}
+		if operation.Op == OperationDelete {
+			deletedPaths = append(deletedPaths, path)
+		}
 	}
 	return nil
+}
+
+func isDescendantPath(path, ancestor []string) bool {
+	if len(path) <= len(ancestor) {
+		return false
+	}
+	for index := range ancestor {
+		if path[index] != ancestor[index] {
+			return false
+		}
+	}
+	return true
 }
 
 func ValidateOperation(operation RewriteOperation) error {

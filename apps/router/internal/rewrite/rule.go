@@ -3,6 +3,7 @@ package rewrite
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"mcp-router/apps/router/internal/identity"
 	"mcp-router/apps/router/internal/routing"
@@ -32,6 +33,7 @@ type RewriteRule struct {
 	MatchName   string
 	Operations  []RewriteOperation
 	Version     int64
+	CreatedAt   time.Time
 }
 
 type Request struct {

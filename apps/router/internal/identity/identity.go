@@ -55,6 +55,21 @@ func ProjectClaims(source map[string]any, allowed []string, denied []string, all
 	return projected
 }
 
+// ProjectForRewrite returns an identity containing only rewrite-authorized values.
+func ProjectForRewrite(source Identity, allowed []string, denied []string, allowAll bool) Identity {
+	source.Claims = ProjectClaims(source.Claims, allowed, denied, allowAll)
+	if isDenied("email", denied) {
+		source.Email = ""
+	}
+	if isDenied("groups", denied) {
+		source.Groups = nil
+	}
+	if isDenied("roles", denied) {
+		source.Roles = nil
+	}
+	return source
+}
+
 // LookupClaim returns a copy of a projected custom claim.
 func LookupClaim(claims map[string]any, path string) (any, bool) {
 	value, ok := lookup(claims, path)

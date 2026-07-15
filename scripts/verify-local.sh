@@ -33,6 +33,7 @@ verify_compose_config() {
 }
 
 verify_static_topology() {
+  # shellcheck disable=SC2016 # Embedded Node source requires literal template expressions.
   if ! $compose config --format json | node -e '
     const fs = require("node:fs");
     const config = JSON.parse(fs.readFileSync(0, "utf8"));
@@ -96,10 +97,10 @@ verify_inspector_launcher() {
 
 start_dev_profile() {
   if [ -z "$($compose ps --services --status running)" ]; then
-    $compose up --build --detach --wait
+    $compose up --build --detach --wait --wait-timeout 180
     started_here=1
   else
-    $compose up --build --detach --wait
+    $compose up --build --detach --wait --wait-timeout 180
   fi
 }
 
@@ -236,7 +237,7 @@ verify_mock_and_inspector() {
         }
       });
     ' || fail 'Mock observation does not prove Authorization stripping and trusted header presence'
-  ./scripts/inspector-router.sh --cli http://localhost:8080/mcp/mock --transport http --method tools/list >/dev/null 2>&1 && fail 'Router Inspector lock was unexpectedly bypassed'
+  ./scripts/inspector-router.sh --cli http://127.0.0.1:8080/mock/mcp --transport http --method tools/list >/dev/null 2>&1 && fail 'Router Inspector lock was unexpectedly bypassed'
   lock_status=$?
   [ "$lock_status" = '2' ] || fail 'Router Inspector lock returned an unexpected status'
   make -s inspector-cli-list
@@ -252,4 +253,4 @@ start_dev_profile
 verify_token
 verify_seed_idempotency
 verify_mock_and_inspector
-printf '%s\n' 'local verification passed (direct dependencies only; Router /mcp/mock and Admin same-origin checks remain Integration-owned)'
+printf '%s\n' 'local verification passed (direct dependencies only; Router /mock/mcp and Admin same-origin checks remain Integration-owned)'

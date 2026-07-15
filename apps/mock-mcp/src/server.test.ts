@@ -1,4 +1,5 @@
 import type { Server } from "node:http";
+import { request as httpRequest } from "node:http";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
@@ -42,6 +43,21 @@ describe("mock MCP service", () => {
     expect(readyz.status).toBe(200);
     await expect(healthz.text()).resolves.toBe("ok\n");
     await expect(readyz.text()).resolves.toBe("ready\n");
+  });
+
+  it("allows the Docker service host without disabling host validation", async () => {
+    // Given: a Mock MCP service reached through its Compose service hostname
+    const baseUrl = await startApp();
+
+    // When: trusted and untrusted Host headers reach the service
+    const [dockerHost, untrustedHost] = await Promise.all([
+      requestStatus(new URL("/healthz", baseUrl), "mock-mcp:3000"),
+      requestStatus(new URL("/healthz", baseUrl), "untrusted.example"),
+    ]);
+
+    // Then: Router proxying works while DNS rebinding protection remains active
+    expect(dockerHost).toBe(200);
+    expect(untrustedHost).toBe(403);
   });
 
   it("exposes exactly the expected MCP tools and weather values", async () => {
@@ -161,6 +177,17 @@ function startApp(): Promise<URL> {
       resolve(new URL(`http://127.0.0.1:${address.port}`));
     });
     server.once("error", reject);
+  });
+}
+
+function requestStatus(url: URL, host: string): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const request = httpRequest(url, { headers: { host } }, (response) => {
+      response.resume();
+      response.once("end", () => resolve(response.statusCode ?? 0));
+    });
+    request.once("error", reject);
+    request.end();
   });
 }
 

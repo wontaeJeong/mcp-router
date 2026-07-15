@@ -1,10 +1,10 @@
 import type { components } from "./generated";
 
 export type AdminIdentity = components["schemas"]["AdminIdentity"];
-export type Route = components["schemas"]["Route"];
-export type RouteWrite = components["schemas"]["RouteWrite"];
-export type RouteUpdateWrite = components["schemas"]["RouteUpdateWrite"];
-export type RoutePage = components["schemas"]["RoutePage"];
+export type Route = components["schemas"]["MCP"];
+export type RouteWrite = components["schemas"]["MCPWrite"];
+export type RouteUpdateWrite = components["schemas"]["MCPUpdateWrite"];
+export type RoutePage = components["schemas"]["MCPPage"];
 export type RewriteRule = components["schemas"]["RewriteRule"];
 export type RewriteRuleWrite = components["schemas"]["RewriteRuleWrite"];
 export type RewriteOperation = components["schemas"]["RewriteOperation"];

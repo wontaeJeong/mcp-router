@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import type { RewriteContextSchemaEntry, RewriteOperation } from "./api";
 import { Button } from "./ui";
 
@@ -35,11 +37,19 @@ function rawJSON(value: string): unknown {
   }
 }
 
-export function operationFromDraft(draft: OperationDraft): RewriteOperation {
+export function operationFromDraft(
+  draft: OperationDraft,
+  schema: readonly RewriteContextSchemaEntry[],
+): RewriteOperation {
   if (draft.op === "delete") {
     if (!isAllowedPointer(draft.path))
       throw new Error("Use a valid non-root RFC 6901 path.");
     return { op: "delete", path: draft.path };
+  }
+  if (draft.source === "oidc_claim") {
+    if (draft.value === "") throw new Error("Select an allowed OIDC claim.");
+    if (!schema.some((entry) => entry.key === draft.value))
+      throw new Error("Selected OIDC claim is not allowed.");
   }
   const value =
     draft.source === "raw_json" ? rawJSON(draft.value) : nativeValue(draft);
@@ -92,12 +102,14 @@ export function RuleOperation({
   readonly removable: boolean;
   readonly schema: readonly RewriteContextSchemaEntry[];
 }) {
+  const [claimSearch, setClaimSearch] = useState("");
   const isDelete = operation.op === "delete";
   const isReplace = operation.op === "replace_body";
+  const selectedClaim = schema.find((entry) => entry.key === operation.value);
   const filteredSchema = schema.filter(
     (entry) =>
-      entry.label.toLowerCase().includes(operation.value.toLowerCase()) ||
-      entry.key.toLowerCase().includes(operation.value.toLowerCase()),
+      entry.label.toLowerCase().includes(claimSearch.toLowerCase()) ||
+      entry.key.toLowerCase().includes(claimSearch.toLowerCase()),
   );
   return (
     <fieldset className="operation">
@@ -144,11 +156,13 @@ export function RuleOperation({
             Value source
             <select
               value={operation.source}
-              onChange={(event) =>
+              onChange={(event) => {
+                setClaimSearch("");
                 onChange({
                   source: event.target.value as OperationDraft["source"],
-                })
-              }
+                  value: "",
+                });
+              }}
             >
               <option value="constant">Constant</option>
               <option value="oidc_claim">OIDC claim</option>
@@ -162,16 +176,22 @@ export function RuleOperation({
                 <input
                   aria-label="OIDC claim picker"
                   placeholder="Search allowed claims"
-                  value={operation.value}
-                  onChange={(event) => onChange({ value: event.target.value })}
+                  value={claimSearch}
+                  onChange={(event) => setClaimSearch(event.target.value)}
                 />
               </label>
+              <p className="hint" aria-live="polite">
+                {selectedClaim === undefined
+                  ? "No claim selected."
+                  : `Selected claim: ${selectedClaim.label} (${selectedClaim.key})`}
+              </p>
               <div className="claim-picker">
                 {filteredSchema.map((entry) => (
                   <button
                     type="button"
                     key={entry.key}
                     className="claim-option"
+                    aria-pressed={operation.value === entry.key}
                     onClick={() => onChange({ value: entry.key })}
                   >
                     <strong>{entry.label}</strong>
@@ -181,6 +201,9 @@ export function RuleOperation({
                     </span>
                   </button>
                 ))}
+                {schema.length > 0 && filteredSchema.length === 0 ? (
+                  <p className="hint">No allowed claims match this search.</p>
+                ) : null}
               </div>
             </>
           ) : operation.source === "raw_json" ? (

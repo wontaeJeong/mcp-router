@@ -7,7 +7,7 @@ import (
 
 func TestRedactDocument_keeps_only_auditable_scalars(t *testing.T) {
 	// Given
-	document := json.RawMessage(`{"slug":"weather","enabled":true,"version":2,"upstreamSecret":"private","operations":[{"value":"private"}]}`)
+	document := json.RawMessage(`{"mcpId":"mcp-1","mcpName":"weather","enabled":true,"version":2,"upstreamSecret":"private","operations":[{"value":"private"}]}`)
 
 	// When
 	redacted, err := RedactDocument(document)
@@ -16,7 +16,7 @@ func TestRedactDocument_keeps_only_auditable_scalars(t *testing.T) {
 	}
 
 	// Then
-	want := `{"enabled":true,"slug":"weather","version":2}`
+	want := `{"enabled":true,"mcpId":"mcp-1","mcpName":"weather","version":2}`
 	if string(redacted) != want {
 		t.Fatalf("redacted document = %s, want %s", redacted, want)
 	}

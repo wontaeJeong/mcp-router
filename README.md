@@ -2,75 +2,50 @@
 
 [한국어](README.ko.md)
 
-MCP Router is an authentication, routing, and declarative JSON-RPC request transformation proxy placed in front of Remote MCP servers.
+MCP Router authenticates MCP clients, routes Streamable HTTP requests, and applies declarative JSON-RPC request rewrites before forwarding to Remote MCP servers.
 
-## Authentication mode
-
-The first release uses **OIDC ID Token Bearer Mode**, also called **Pre-Authenticated MCP Mode**. A client obtains an `id_token` from an external OIDC Provider and sends it to:
-
-```http
-Authorization: Bearer <id_token>
-```
-
-The Router validates it through OIDC Discovery and JWKS. This project does not expose MCP OAuth discovery, authorization, registration, or token endpoints.
-
-## Repository state
-
-This commit is an architecture bootstrap. It fixes module ownership, shared types, the Admin OpenAPI draft, the initial PostgreSQL schema, local Compose topology, and compileable app shells. Authentication, proxying, rewrite execution, Admin features, and the complete local lab are intentionally left to parallel feature sessions.
-
-## Quick checks
+## Quick start
 
 ```bash
-cp .env.example .env
 make bootstrap
-make check
+make dev
+make seed
+make down
 ```
 
-Run only the Router bootstrap:
+`make dev` creates an uncommitted local `.env` with random local-only secrets, builds the Compose services, and keeps them running until `make down`. The local stack binds published ports to `127.0.0.1`: Router at `http://localhost:8080`, Admin Web at `http://localhost:8081/admin/`, Mock MCP at `http://localhost:3000`, and Keycloak at `http://keycloak.localhost:8180`.
+
+For an isolated verification that cleans its own containers, network, volume, generated environment, and temporary gateway, run:
 
 ```bash
-go run ./apps/router/cmd/router
-curl http://localhost:8080/healthz
+make test-integration
 ```
 
-Run the local skeleton:
+Run `make test-inspector` for a disposable acceptance using the pinned MCP Inspector 0.22.0 against `http://127.0.0.1:8080/mock/mcp`. It verifies initialization, exact tool schemas, the seeded identity rewrite, invalid-tool handling, and missing-token denial, then removes its resources.
 
-```bash
-make local
-```
-
-See `docs/local-development.md` for environment and migration instructions.
-
-## Public endpoint contract
+## Public contract
 
 ```text
-ANY /mcp/{slug}
-GET /healthz
-GET /readyz
-GET /admin/login
-GET /admin/oidc/callback
-POST /admin/logout
+POST|GET|DELETE /{mcp_name}/mcp
+GET              /healthz
+GET              /readyz
+GET              /admin/login
+GET              /admin/oidc/callback
+POST             /api/v1/logout
 ```
 
-`/mcp/{slug}` maps directly to a registered upstream URL without synthesizing MCP method paths. Missing routes return 404 and disabled routes return 503.
+For example, the seeded Mock MCP route is `http://localhost:8080/mock/mcp`. A route maps to its stored upstream URL without generating MCP method paths. Earlier public and Admin API route shapes aren't aliases and return 404.
 
-## Verified identity rewrites
+The Admin API is rooted at `/api/v1`. Its OpenAPI contract is [`contracts/openapi/admin.yaml`](contracts/openapi/admin.yaml). The Admin UI is served at same-origin `/admin/` by the Router in the integrated application. The standalone Compose Admin Web service is an internal local service.
 
-An Administrator can configure declarative request-body rewrite rules for a route. Rules can inject verified identity fields or explicitly allowlisted OIDC claims into JSON-RPC bodies without forwarding the inbound bearer token. The Admin API exposes safe template metadata at `GET /api/admin/rewrite-context-schema`; each `entries` item contains `key`, `label`, `type`, and `description`, never claim values, tokens, or policy values.
+## Authentication and rewrites
 
-See `docs/authentication.md` for claim-projection configuration and template grammar, `docs/architecture.md` for rule execution, and `docs/local-development.md` for the local verified E2E command.
+The release uses **OIDC ID Token Bearer Mode**, also called **Pre-Authenticated MCP Mode**. Clients obtain an `id_token` from an external OIDC Provider and send `Authorization: Bearer <id_token>`. MCP OAuth discovery, authorization, registration, and token endpoints aren't provided.
 
-## Parallel development
+Administrators can configure `set`, `delete`, and `replace_body` operations for matching JSON-RPC requests. Templates can use verified identity values and explicitly projected OIDC claims. The Router strips inbound authorization and identity headers before proxying, then adds only Router-trusted identity headers and route-owned upstream credentials.
 
-Start from this bootstrap commit and follow `docs/parallel-development.md`. The source prompts are preserved in `mcp-router-opencode-prompts/` for the four feature sessions and final integration session.
+Read [`docs/local-development.md`](docs/local-development.md) for local commands, [`docs/authentication.md`](docs/authentication.md) for token and claim rules, [`docs/architecture.md`](docs/architecture.md) for request handling, and [`docs/security-model.md`](docs/security-model.md) for security boundaries.
 
-## Security baseline
+## Delivery documentation
 
-- Inbound bearer tokens never reach upstream MCP servers.
-- Trusted identity headers are scrubbed and regenerated by the Router.
-- Upstream destinations are subject to DNS and dial-time SSRF checks.
-- Admin secrets are write-only and encrypted at rest.
-- Admin authentication uses Authorization Code with PKCE, state, nonce, server-side sessions, CSRF protection, and group authorization.
-- Arbitrary JavaScript, Lua, jq, and response rewriting are non-goals.
-
-See `docs/security-model.md` for the complete threat boundary.
+[`docs/deployment.md`](docs/deployment.md), [`docs/argocd-operations.md`](docs/argocd-operations.md), and [`docs/supply-chain.md`](docs/supply-chain.md) define the approved delivery contract. See [`docs/review/prd-revalidation-2026-07-15.md`](docs/review/prd-revalidation-2026-07-15.md) for the current executable revalidation record.

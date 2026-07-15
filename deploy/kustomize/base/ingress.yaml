@@ -1,0 +1,19 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: router
+spec:
+  tls:
+    - hosts: [router.example.invalid]
+      secretName: router-ingress-tls
+  rules:
+    - host: router.example.invalid
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: router
+                port:
+                  name: http

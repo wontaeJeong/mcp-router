@@ -109,8 +109,9 @@ fieldset input[type="radio"] { width: 18px; min-height: 18px; }
 .operation { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: var(--space-4) 0; }
 .operation > label { display: grid; align-items: initial; }
 .claim-picker { display: grid; gap: var(--space-2); grid-column: 1 / -1; }
-.claim-option { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); text-align: left; cursor: pointer; }
+.claim-option { display: grid; min-height: 44px; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); text-align: left; cursor: pointer; }
 .claim-option:hover { border-color: var(--accent); background: var(--surface-hover); }
+.claim-option[aria-pressed="true"] { border-color: var(--accent); background: var(--surface-hover); }
 .claim-option code, .claim-option span, .preview-notice { color: var(--muted); font-size: var(--text-xs); }
 .preview-notice { margin: 0; padding: var(--space-3); border-left: 2px solid var(--accent); background: var(--surface); }
 .rewrite-section { margin-top: var(--space-7); }
