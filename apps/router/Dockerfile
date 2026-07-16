@@ -1,11 +1,11 @@
-FROM golang:1.24-alpine@sha256:8bee1901f1e530bfb4a7850aa7a479d17ae3a18beb6e09064ed54cfd245b7191 AS build
+FROM golang:1.26.5-alpine@sha256:0178a641fbb4858c5f1b48e34bdaabe0350a330a1b1149aabd498d0699ff5fb2 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY apps/router ./apps/router
 RUN CGO_ENABLED=0 go build -trimpath -o /out/router ./apps/router/cmd/router
 
-FROM alpine:3.22@sha256:310c62b5e7ca5b08167e4384c68db0fd2905dd9c7493756d356e893909057601
+FROM alpine:3.23@sha256:fd791d74b68913cbb027c6546007b3f0d3bc45125f797758156952bc2d6daf40
 ARG VERSION=dev
 ARG REVISION=unknown
 ARG SOURCE=https://github.com/wontaeJeong/mcp-router
@@ -17,7 +17,8 @@ LABEL org.opencontainers.image.title="MCP Router" \
       org.opencontainers.image.source="$SOURCE" \
       org.opencontainers.image.created="$CREATED" \
       org.opencontainers.image.licenses="LicenseRef-Proprietary"
-RUN apk add --no-cache ca-certificates postgresql-client \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates postgresql-client \
     && adduser -D -H -u 10001 router
 COPY --from=build /out/router /usr/local/bin/router
 COPY apps/router/docker-entrypoint.sh /usr/local/bin/docker-entrypoint

@@ -6,6 +6,9 @@ root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 # shellcheck source=scripts/verification-signals.sh
 . "$root/scripts/verification-signals.sh"
 workflow="$root/.github/workflows/release-images.yml"
+router_dockerfile="$root/apps/router/Dockerfile"
+admin_dockerfile="$root/apps/admin-web/Dockerfile"
+go_mod="$root/go.mod"
 production_app="$root/deploy/argocd/application-production.yaml"
 production_overlay="$root/deploy/kustomize/overlays/production/kustomization.yaml"
 production_environment="$root/deploy/kustomize/overlays/production/environment-patch.yaml"
@@ -35,6 +38,16 @@ for command in actionlint git jq yq; do
 done
 [ -f "$workflow" ] || fail 'release-images workflow is missing'
 actionlint "$workflow"
+
+grep -F 'FROM golang:1.26.5-alpine@sha256:' "$router_dockerfile" >/dev/null || fail 'Router must build with the fixed Go 1.26.5 toolchain'
+grep -F 'FROM alpine:3.23@sha256:' "$router_dockerfile" >/dev/null || fail 'Router runtime must use the pinned Alpine 3.23 base'
+grep -F 'apk upgrade --no-cache' "$router_dockerfile" >/dev/null || fail 'Router runtime packages must be upgraded before release'
+grep -F 'apk upgrade --no-cache' "$admin_dockerfile" >/dev/null || fail 'Admin Web runtime packages must be upgraded before release'
+grep -F 'github.com/jackc/pgx/v5 v5.9.0' "$go_mod" >/dev/null || fail 'Router must use the fixed pgx release'
+grep -F 'github.com/go-jose/go-jose/v4 v4.1.4' "$go_mod" >/dev/null || fail 'Router must use the fixed go-jose release'
+if grep -F 'golang.org/x/crypto ' "$go_mod" >/dev/null; then
+  grep -F 'golang.org/x/crypto v0.52.0' "$go_mod" >/dev/null || fail 'Router must use the fixed x/crypto release'
+fi
 
 if grep -Eq 'uses:[[:space:]]+[^ @]+@[^ #[:space:]]+([[:space:]]+#.*)?$' "$workflow"; then
   unpinned=$(grep -E 'uses:[[:space:]]+' "$workflow" | grep -Ev '@[0-9a-f]{40}[[:space:]]+# v[0-9]' || true)

@@ -29,9 +29,16 @@ reject_text() {
   fi
 }
 
-for file in AGENTS.md PRD.md docs/architecture.md docs/authentication.md docs/security-model.md contracts/openapi/admin.yaml; do
+for file in .github/workflows/ci.yml AGENTS.md PRD.md docs/architecture.md docs/authentication.md docs/security-model.md contracts/openapi/admin.yaml; do
   require_file "$file"
 done
+
+node_pin_count=$(grep -Fc 'node-version: 24.0.0' "$root/.github/workflows/ci.yml")
+if [ "$node_pin_count" -ne 3 ]; then
+  printf 'FAIL: CI must use Node.js 24.0.0 in all three Node jobs\n' >&2
+  failures=$((failures + 1))
+fi
+reject_text .github/workflows/ci.yml 'node-version: 22.12.0'
 
 require_text AGENTS.md 'OIDC ID Token Bearer Mode'
 require_text AGENTS.md 'Never add OAuth discovery, authorization, registration, or token endpoints.'

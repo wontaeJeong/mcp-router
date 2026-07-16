@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Go 1.24 or newer
+- Go 1.26.5 or newer
 - Node 24 or newer
 - Docker with Compose
 - `npx` access to pinned pnpm 11.11.0
