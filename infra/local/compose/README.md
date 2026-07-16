@@ -30,9 +30,10 @@ standalone Admin Web at `http://localhost:8081/admin/`. Keycloak discovery,
 token issuance, and both Router OIDC settings use exactly
 `http://keycloak.localhost:8180/realms/mcp-router-local`; do not substitute a
 container hostname or `localhost` for that issuer. All published ports bind to
-`127.0.0.1`, so the local lab is unavailable to other machines. The Router maps
-`keycloak.localhost` to Docker's `host-gateway`, allowing it to use the same
-externally visible issuer URL from inside the Compose network. Before starting
+`127.0.0.1`, so the local lab is unavailable to other machines. Keycloak listens
+on port `8180` and uses `keycloak.localhost` as a shared-network alias, allowing
+the Router to use the same externally visible issuer URL without leaving the
+Compose network. Before starting
 either profile, run `make init-local-env`. It creates an uncommitted `.env` and
 matching generated Keycloak import with random local-only secrets. `make dev`
 runs that target automatically.

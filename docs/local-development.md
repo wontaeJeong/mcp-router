@@ -45,7 +45,7 @@ Run the isolated local verification:
 make test-integration
 ```
 
-This local-only command starts an isolated stack, then removes its containers, network, volume, temporary environment, and gateway configuration. It verifies token denial, typed allowlisted-claim rewrite and deletion, `replace_body`, Admin preview and proxy parity, denied and missing claim rejection, Admin group denial, and removal of inbound `Authorization` before the Mock MCP request. Its evidence records statuses, hashes, booleans, and stable error labels only. It doesn't print or retain tokens, secrets, cookies, session IDs, full claims, header values, or full request arguments.
+This local-only command starts an isolated stack, then removes its containers, network, volume, temporary environment, and Compose configuration. It verifies token denial, typed allowlisted-claim rewrite and deletion, `replace_body`, Admin preview and proxy parity, denied and missing claim rejection, Admin group denial, and removal of inbound `Authorization` before the Mock MCP request. Its evidence records statuses, hashes, booleans, and stable error labels only. It doesn't print or retain tokens, secrets, cookies, session IDs, full claims, header values, or full request arguments.
 
 ## Inspector acceptance status
 

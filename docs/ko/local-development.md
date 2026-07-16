@@ -45,7 +45,7 @@ Compose는 local realm과 test identity를 포함해 PostgreSQL, Keycloak, Route
 make test-integration
 ```
 
-이 local-only 명령은 격리된 stack을 시작한 뒤 container, network, volume, temporary environment, gateway configuration을 제거합니다. 이 명령은 token denial, typed allowlisted-claim rewrite 및 deletion, `replace_body`, Admin preview와 proxy parity, denied 및 missing claim rejection, Admin group denial, Mock MCP request 전에 인바운드 `Authorization` 제거를 검증합니다. evidence에는 status, hash, boolean, stable error label만 기록합니다. token, secret, cookie, session ID, full claim, header value 또는 full request argument를 출력하거나 보관하지 않습니다.
+이 local-only 명령은 격리된 stack을 시작한 뒤 container, network, volume, temporary environment, Compose configuration을 제거합니다. 이 명령은 token denial, typed allowlisted-claim rewrite 및 deletion, `replace_body`, Admin preview와 proxy parity, denied 및 missing claim rejection, Admin group denial, Mock MCP request 전에 인바운드 `Authorization` 제거를 검증합니다. evidence에는 status, hash, boolean, stable error label만 기록합니다. token, secret, cookie, session ID, full claim, header value 또는 full request argument를 출력하거나 보관하지 않습니다.
 
 ## Inspector acceptance 상태
 

@@ -71,6 +71,19 @@ docker compose --env-file "$env_file" --profile dev config --format json | node 
   if (config.services?.keycloak?.user !== `${localUid}:0`) process.exit(1);
 ' "$keycloak_dir" || fail 'Keycloak does not run as the host owner of its private realm import'
 
+docker compose --env-file "$env_file" --profile dev config --format json | node -e '
+  const config = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+  const keycloak = config.services?.keycloak;
+  const router = config.services?.router;
+  const aliases = keycloak?.networks?.["mcp-router-local"]?.aliases ?? [];
+  const published = keycloak?.ports?.find((port) => String(port.published) === "8180");
+  const hostOverrides = router?.extra_hosts ?? [];
+  if (keycloak?.environment?.KC_HTTP_PORT !== "8180") process.exit(1);
+  if (!aliases.includes("keycloak.localhost")) process.exit(1);
+  if (published?.host_ip !== "127.0.0.1" || String(published?.target) !== "8180") process.exit(1);
+  if (hostOverrides.some((entry) => entry.startsWith("keycloak.localhost="))) process.exit(1);
+' || fail 'Router cannot reach the canonical Keycloak issuer on the shared Compose network'
+
 if grep -q 'local-test-password' scripts/test-integration.mjs; then
   fail 'integration driver assumes a fixed Keycloak bootstrap password'
 fi

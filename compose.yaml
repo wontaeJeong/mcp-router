@@ -28,8 +28,9 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?set KEYCLOAK_ADMIN}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD}
       KC_HOSTNAME: http://keycloak.localhost:8180
+      KC_HTTP_PORT: "8180"
     ports:
-      - "127.0.0.1:8180:8080"
+      - "127.0.0.1:8180:8180"
     healthcheck:
       test: ["CMD", "/bin/bash", "-c", "{ printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3; grep -q 'HTTP/1.[01] 200' <&3; } 3<>/dev/tcp/127.0.0.1/9000"]
       interval: 10s
@@ -38,7 +39,9 @@ services:
       start_period: 60s
     volumes:
       - ./infra/local/generated/keycloak:/opt/keycloak/data/import:ro
-    networks: [mcp-router-local]
+    networks:
+      mcp-router-local:
+        aliases: [keycloak.localhost]
 
   mock-mcp:
     build:
@@ -88,8 +91,6 @@ services:
       MCP_ROUTER_MAX_BODY_BYTES: ${MCP_ROUTER_MAX_BODY_BYTES:?set MCP_ROUTER_MAX_BODY_BYTES}
     ports:
       - "127.0.0.1:8080:8080"
-    extra_hosts:
-      - "keycloak.localhost:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy

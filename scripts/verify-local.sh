@@ -61,6 +61,8 @@ verify_static_topology() {
 
     assert(environment("keycloak").KC_HOSTNAME === "http://keycloak.localhost:8180",
       "Keycloak hostname is not the local external URL");
+    assert(environment("keycloak").KC_HTTP_PORT === "8180",
+      "Keycloak does not listen on the canonical issuer port");
     assert(environment("router").OIDC_ISSUER === canonicalIssuer,
       "Router MCP issuer is not canonical");
     assert(environment("router").ADMIN_OIDC_ISSUER === canonicalIssuer,
@@ -71,12 +73,14 @@ verify_static_topology() {
       "Mock local observation is not enabled");
 
     const hosts = services.router?.extra_hosts ?? [];
-    const hasHostGateway = Array.isArray(hosts)
-      ? hosts.some((host) => host === "keycloak.localhost:host-gateway" || host === "keycloak.localhost=host-gateway")
-      : hosts["keycloak.localhost"] === "host-gateway";
-    assert(hasHostGateway, "Router is missing the Keycloak host-gateway mapping");
+    const hasHostOverride = Array.isArray(hosts)
+      ? hosts.some((host) => host.startsWith("keycloak.localhost:") || host.startsWith("keycloak.localhost="))
+      : Object.hasOwn(hosts, "keycloak.localhost");
+    assert(!hasHostOverride, "Router overrides the Keycloak network alias");
+    const aliases = services.keycloak?.networks?.["mcp-router-local"]?.aliases ?? [];
+    assert(aliases.includes("keycloak.localhost"), "Keycloak is missing its canonical network alias");
 
-    assertPort("keycloak", "8180", "8080");
+    assertPort("keycloak", "8180", "8180");
     assertPort("mock-mcp", "3000", "3000");
     assertPort("router", "8080", "8080");
     assertPort("admin-web", "8081", "8080");
