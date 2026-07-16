@@ -47,6 +47,12 @@ docker compose --env-file "$env_file" --profile dev config --format json | node 
   if (JSON.stringify(test) !== JSON.stringify(expected)) process.exit(1);
 ' || fail 'Admin Web healthcheck does not probe its successful non-root /admin surface'
 
+docker compose --env-file "$env_file" --profile dev config --format json | node -e '
+  const config = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+  const healthcheck = config.services?.keycloak?.healthcheck;
+  if (healthcheck?.start_period !== "1m0s" || healthcheck?.retries !== 30) process.exit(1);
+' || fail 'Keycloak healthcheck does not preserve a bounded cold-start grace period'
+
 if grep -q 'local-test-password' scripts/test-integration.mjs; then
   fail 'integration driver assumes a fixed Keycloak bootstrap password'
 fi
