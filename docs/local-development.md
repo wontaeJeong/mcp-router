@@ -15,7 +15,7 @@ make dev
 make seed
 ```
 
-`make dev` runs `make init-local-env` first. It creates an uncommitted `.env` and generated Keycloak import with random local-only passwords and a 32-byte Router encryption key. Never commit either generated file. The command remains attached to Compose; use a second terminal for the commands below.
+`make dev` runs `make init-local-env` first. It creates an uncommitted `.env` and generated Keycloak import with random local-only passwords and a 32-byte Router encryption key. The generated `LOCAL_UID` lets the non-root Keycloak container read the owner-only realm import on native Linux without broadening its file permissions. Never commit either generated file. The command remains attached to Compose; use a second terminal for the commands below.
 
 Local endpoints:
 

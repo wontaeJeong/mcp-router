@@ -12,6 +12,17 @@ env_file="$temp_dir/local.env"
 keycloak_dir="$temp_dir/keycloak"
 generator_output=$(LOCAL_ENV_FILE="$env_file" LOCAL_KEYCLOAK_DIR="$keycloak_dir" ./scripts/init-local-env.sh)
 
+node - "$env_file" "$keycloak_dir" <<'NODE' || fail 'generated local files do not preserve private cross-container permissions'
+const { readFileSync, statSync } = require("node:fs");
+const [envFile, keycloakDir] = process.argv.slice(2);
+const realmFile = `${keycloakDir}/mcp-router-local-realm.json`;
+const mode = (path) => statSync(path).mode & 0o777;
+const env = readFileSync(envFile, "utf8");
+const localUid = env.match(/^LOCAL_UID=(\d+)$/m)?.[1];
+if (mode(envFile) !== 0o600 || mode(keycloakDir) !== 0o700 || mode(realmFile) !== 0o600) process.exit(1);
+if (localUid !== String(statSync(keycloakDir).uid)) process.exit(1);
+NODE
+
 while IFS='=' read -r key value; do
   case "$key" in
     POSTGRES_PASSWORD|ADMIN_OIDC_CLIENT_SECRET|MCP_ROUTER_SECRET_KEY|KEYCLOAK_ADMIN_PASSWORD)
@@ -53,10 +64,18 @@ docker compose --env-file "$env_file" --profile dev config --format json | node 
   if (healthcheck?.start_period !== "1m0s" || healthcheck?.retries !== 30) process.exit(1);
 ' || fail 'Keycloak healthcheck does not preserve a bounded cold-start grace period'
 
+# shellcheck disable=SC2016 # The JavaScript template literal must reach Node unchanged.
+docker compose --env-file "$env_file" --profile dev config --format json | node -e '
+  const config = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+  const localUid = require("node:fs").statSync(process.argv[1]).uid;
+  if (config.services?.keycloak?.user !== `${localUid}:0`) process.exit(1);
+' "$keycloak_dir" || fail 'Keycloak does not run as the host owner of its private realm import'
+
 if grep -q 'local-test-password' scripts/test-integration.mjs; then
   fail 'integration driver assumes a fixed Keycloak bootstrap password'
 fi
 grep -q 'process.env.KEYCLOAK_ADMIN_PASSWORD' scripts/test-integration.mjs || fail 'integration driver does not consume the generated Keycloak bootstrap password'
+test "$(grep -c '/tmp/mcp-router-kcadm.config' scripts/test-integration.mjs)" -eq 2 || fail 'integration Keycloak CLI does not use its disposable writable config path'
 grep -q '000002_rewrite_rule_invariants.up.sql' scripts/migrate.sh || fail 'local migration wrapper does not apply the required schema migration'
 node -e '
   const source = require("node:fs").readFileSync("scripts/migrate.sh", "utf8");

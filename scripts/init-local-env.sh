@@ -7,6 +7,20 @@ env_file="${LOCAL_ENV_FILE:-.env}"
 keycloak_dir="${LOCAL_KEYCLOAK_DIR:-infra/local/generated/keycloak}"
 
 if [ -f "$env_file" ] && [ -f "$keycloak_dir/mcp-router-local-realm.json" ]; then
+  LOCAL_ENV_FILE="$env_file" LOCAL_KEYCLOAK_DIR="$keycloak_dir" node <<'NODE'
+const { readFileSync, renameSync, statSync, writeFileSync } = require("node:fs");
+const envFile = process.env.LOCAL_ENV_FILE;
+const keycloakDir = process.env.LOCAL_KEYCLOAK_DIR;
+if (envFile === undefined || keycloakDir === undefined) throw new Error("local output paths are required");
+const localUid = String(statSync(keycloakDir).uid);
+const current = readFileSync(envFile, "utf8");
+const line = `LOCAL_UID=${localUid}`;
+const env = /^LOCAL_UID=.*$/m.test(current)
+  ? current.replace(/^LOCAL_UID=.*$/m, line)
+  : `${current.replace(/\n?$/, "\n")}${line}\n`;
+writeFileSync(`${envFile}.tmp`, env, { mode: 0o600 });
+renameSync(`${envFile}.tmp`, envFile);
+NODE
   printf '%s\n' 'local environment already initialized'
   exit 0
 fi
@@ -16,7 +30,7 @@ mkdir -p "$keycloak_dir"
 export LOCAL_ENV_FILE="$env_file" LOCAL_KEYCLOAK_DIR="$keycloak_dir"
 node <<'NODE'
 const { randomBytes } = require("node:crypto");
-const { readFileSync, renameSync, writeFileSync } = require("node:fs");
+const { readFileSync, renameSync, statSync, writeFileSync } = require("node:fs");
 const envFile = process.env.LOCAL_ENV_FILE;
 const keycloakDir = process.env.LOCAL_KEYCLOAK_DIR;
 if (envFile === undefined || keycloakDir === undefined) throw new Error("local output paths are required");
@@ -25,6 +39,7 @@ const password = () => randomBytes(24).toString("base64url");
 const postgresPassword = password();
 const adminClientSecret = password();
 const values = new Map([
+  ["LOCAL_UID", String(statSync(keycloakDir).uid)],
   ["DATABASE_URL", `postgres://mcp_router:${postgresPassword}@postgres:5432/mcp_router?sslmode=disable`],
   ["POSTGRES_PASSWORD", postgresPassword],
   ["ADMIN_OIDC_CLIENT_SECRET", adminClientSecret],

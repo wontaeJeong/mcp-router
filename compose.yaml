@@ -22,6 +22,7 @@ services:
     image: quay.io/keycloak/keycloak:26.3
     profiles: [dev, production-like]
     restart: unless-stopped
+    user: "${LOCAL_UID:-1000}:0"
     command: ["start-dev", "--import-realm", "--health-enabled=true"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?set KEYCLOAK_ADMIN}

@@ -61,8 +61,8 @@ function createWrongAudienceClient() {
   const password = process.env.KEYCLOAK_ADMIN_PASSWORD;
   if (!username || !password) fail("generated Keycloak bootstrap credentials are unavailable");
   try {
-    execFileSync("docker", ["compose", "exec", "-T", "-e", "KC_CLI_PASSWORD", "keycloak", "/opt/keycloak/bin/kcadm.sh", "config", "credentials", "--server", "http://localhost:8080", "--realm", "master", "--user", username], { env: { ...process.env, KC_CLI_PASSWORD: password }, stdio: "ignore" });
-    execFileSync("docker", ["compose", "exec", "-T", "keycloak", "/opt/keycloak/bin/kcadm.sh", "create", "clients", "-r", "mcp-router-local", "-s", "clientId=mcp-router-wrong-audience", "-s", "enabled=true", "-s", "publicClient=true", "-s", "directAccessGrantsEnabled=true", "-s", "standardFlowEnabled=false"], { stdio: "ignore" });
+    execFileSync("docker", ["compose", "exec", "-T", "-e", "KC_CLI_PASSWORD", "keycloak", "/opt/keycloak/bin/kcadm.sh", "config", "credentials", "--config", "/tmp/mcp-router-kcadm.config", "--server", "http://localhost:8080", "--realm", "master", "--user", username], { env: { ...process.env, KC_CLI_PASSWORD: password }, stdio: "ignore" });
+    execFileSync("docker", ["compose", "exec", "-T", "keycloak", "/opt/keycloak/bin/kcadm.sh", "create", "clients", "--config", "/tmp/mcp-router-kcadm.config", "-r", "mcp-router-local", "-s", "clientId=mcp-router-wrong-audience", "-s", "enabled=true", "-s", "publicClient=true", "-s", "directAccessGrantsEnabled=true", "-s", "standardFlowEnabled=false"], { stdio: "ignore" });
   } catch {
     fail("Keycloak wrong-audience client bootstrap failed");
   }

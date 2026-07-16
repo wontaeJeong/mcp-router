@@ -15,7 +15,7 @@ make dev
 make seed
 ```
 
-`make dev`는 먼저 `make init-local-env`를 실행합니다. 이 명령은 random local-only password와 32-byte Router encryption key가 있는 uncommitted `.env` 및 generated Keycloak import를 만듭니다. 생성된 file은 절대 commit하지 마세요. 명령은 Compose에 연결된 상태로 유지되므로 아래 명령은 다른 terminal에서 실행하세요.
+`make dev`는 먼저 `make init-local-env`를 실행합니다. 이 명령은 random local-only password와 32-byte Router encryption key가 있는 uncommitted `.env` 및 generated Keycloak import를 만듭니다. Generated `LOCAL_UID`를 통해 non-root Keycloak container는 native Linux에서 file permission을 넓히지 않고 owner-only realm import를 읽을 수 있습니다. 생성된 file은 절대 commit하지 마세요. 명령은 Compose에 연결된 상태로 유지되므로 아래 명령은 다른 terminal에서 실행하세요.
 
 local endpoint:
 
