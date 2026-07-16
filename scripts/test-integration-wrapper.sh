@@ -49,16 +49,43 @@ EOF
   cat >"$sandbox/bin/docker" <<'EOF'
 #!/usr/bin/env sh
 set -eu
+if [ "$1" = 'inspect' ]; then
+  if [ "${FAKE_TRANSIENT_UNHEALTHY:-0}" = '1' ]; then
+    count=$(cat "$FAKE_HEALTH_COUNT_FILE" 2>/dev/null || printf '0')
+    count=$((count + 1))
+    printf '%s\n' "$count" >"$FAKE_HEALTH_COUNT_FILE"
+    if [ "$count" -lt 3 ]; then
+      printf '%s\n' 'unhealthy'
+    else
+      printf '%s\n' 'healthy'
+    fi
+  else
+    printf '%s\n' 'healthy'
+  fi
+  exit 0
+fi
 case " $* " in
   *' down '*)
     test -z "${FAKE_CLEANUP_FILE:-}" || : >"$FAKE_CLEANUP_FILE"
     exit 0
     ;;
+  *' ps -q '*)
+    printf '%s\n' 'fake-container-id'
+    exit 0
+    ;;
   *' up '*)
+    if [ "${FAKE_TRANSIENT_UNHEALTHY:-0}" = '1' ]; then
+      case " $* " in
+        *' --wait '*)
+          count=$(cat "$FAKE_HEALTH_COUNT_FILE" 2>/dev/null || printf '0')
+          [ "$count" -ge 3 ] || exit 17
+          ;;
+      esac
+    fi
     if [ "${FAKE_DOCKER_HOLD:-0}" = '1' ]; then
       : >"$FAKE_DOCKER_STARTED_FILE"
       trap 'exit 0' HUP INT TERM
-      while :; do sleep 1; done
+      while :; do /bin/sleep 1; done
     fi
     ;;
 esac
@@ -79,6 +106,24 @@ FAKE_NODE_FILE="$evidence_sandbox/node-ran" \
   PATH="$evidence_sandbox/bin:$PATH" \
   sh "$evidence_sandbox/scripts/test-integration.sh" >/dev/null 2>&1 || fail 'clean checkout did not create .omo/evidence before Node ran'
 test -f "$evidence_sandbox/node-ran" || fail 'clean checkout did not reach the Node integration driver'
+
+transient_sandbox="$temp_root/transient-unhealthy"
+make_sandbox "$transient_sandbox"
+transient_cleanup="$transient_sandbox/cleanup-ran"
+transient_output="$transient_sandbox/output"
+set +e
+FAKE_TRANSIENT_UNHEALTHY=1 \
+  FAKE_HEALTH_COUNT_FILE="$transient_sandbox/health-count" \
+  FAKE_NODE_FILE="$transient_sandbox/node-ran" \
+  FAKE_CLEANUP_FILE="$transient_cleanup" \
+  TMPDIR="$transient_sandbox/tmp" \
+  PATH="$transient_sandbox/bin:$PATH" \
+  sh "$transient_sandbox/scripts/test-integration.sh" >"$transient_output" 2>&1
+transient_status=$?
+set -e
+test "$transient_status" -eq 0 || fail 'transient unhealthy state aborted before the readiness deadline'
+test -f "$transient_sandbox/node-ran" || fail 'transient unhealthy state did not recover into integration execution'
+test -f "$transient_cleanup" || fail 'transient unhealthy recovery did not preserve cleanup'
 
 for signal_case in HUP INT TERM; do
   signal_sandbox="$temp_root/signal-$signal_case"

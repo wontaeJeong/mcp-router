@@ -88,7 +88,31 @@ services:
     networks: [mcp-router-local]
 EOF
 
-docker compose --project-name "$compose_project" --env-file "$env_file" --profile dev -f compose.yaml -f "$override" up --build --detach --wait --wait-timeout 180 postgres keycloak mock-mcp admin-web mock-gateway >/dev/null
+wait_for_keycloak() {
+  attempts=0
+  while [ "$attempts" -lt 90 ]; do
+    container_id=$(docker compose --project-name "$compose_project" --env-file "$env_file" --profile dev -f compose.yaml -f "$override" ps -q keycloak)
+    if [ -n "$container_id" ]; then
+      status=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$container_id" 2>/dev/null || true)
+      if [ "$status" = 'healthy' ]; then
+        return 0
+      fi
+    fi
+    attempts=$((attempts + 1))
+    sleep 2
+  done
+
+  printf '%s\n' 'Keycloak did not become healthy within 180 seconds' >&2
+  if [ -n "${container_id:-}" ]; then
+    docker inspect --format 'keycloak state={{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} restarts={{.RestartCount}} oomKilled={{.State.OOMKilled}} exitCode={{.State.ExitCode}} interval={{.Config.Healthcheck.Interval}} timeout={{.Config.Healthcheck.Timeout}} retries={{.Config.Healthcheck.Retries}} startPeriod={{.Config.Healthcheck.StartPeriod}}' "$container_id" >&2 || true
+    docker inspect --format '{{range .State.Health.Log}}keycloak health start={{.Start}} end={{.End}} exitCode={{.ExitCode}}{{println}}{{end}}' "$container_id" >&2 || true
+  fi
+  return 1
+}
+
+docker compose --project-name "$compose_project" --env-file "$env_file" --profile dev -f compose.yaml -f "$override" up --build --detach postgres keycloak mock-mcp admin-web mock-gateway >/dev/null
+wait_for_keycloak
+docker compose --project-name "$compose_project" --env-file "$env_file" --profile dev -f compose.yaml -f "$override" up --detach --wait --wait-timeout 180 postgres keycloak mock-mcp admin-web mock-gateway >/dev/null
 ./scripts/test-migration-interruption.sh
 ./scripts/migrate.sh up >/dev/null
 ./scripts/seed.sh >/dev/null
