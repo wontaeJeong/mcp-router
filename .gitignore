@@ -6,6 +6,8 @@
 .playwright-mcp/
 .codegraph/
 admin-bootstrap-*.png
+mcp-router-route-detail-*.png
+visual-route-detail-*.png
 *.zip
 node_modules/
 dist/
