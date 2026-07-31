@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mcp-router-config
+data:
+  MCP_ROUTER_LISTEN_ADDR: ":8080"
+  MCP_ROUTER_ADMIN_WEB_URL: http://admin-web:8080
+  MCP_ROUTER_MAX_BODY_BYTES: "2097152"
+  MCP_ROUTER_MAX_REDIRECTS: "0"
+  MCP_ROUTER_TRUSTED_PROXY_CIDRS: ""
+  MCP_ROUTER_LOCAL_PROFILE: "false"
+  ALLOW_PRIVATE_UPSTREAMS: "false"
+  ADMIN_COOKIE_SECURE: "true"
+  OIDC_ISSUER: https://issuer.example.invalid/realms/mcp-router
+  OIDC_ALLOWED_AUDIENCES: mcp-router
+  OIDC_ALLOWED_ALGORITHMS: RS256
+  OIDC_LOGIN_ID_CLAIM: preferred_username
+  OIDC_GROUPS_CLAIM: groups
+  OIDC_ROLES_CLAIM: roles
+  OIDC_CLOCK_SKEW: 30s
+  OIDC_MAX_TOKEN_AGE: 15m
+  OIDC_REWRITE_ALLOWED_CLAIMS: ""
+  OIDC_REWRITE_DENIED_CLAIMS: session_state
+  OIDC_REWRITE_ALLOW_ALL_CLAIMS: "false"
+  ADMIN_OIDC_ISSUER: https://issuer.example.invalid/realms/mcp-router
+  ADMIN_OIDC_CLIENT_ID: mcp-router-admin
+  ADMIN_OIDC_REDIRECT_URL: https://router.example.invalid/admin/oidc/callback
+  ADMIN_ALLOWED_GROUPS: mcp-router-admins
+  ADMIN_GROUPS_CLAIM: groups
+  ADMIN_LOGIN_ID_CLAIM: preferred_username

@@ -1,7 +1,6 @@
 package admin
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"net/url"
@@ -15,12 +14,20 @@ import (
 
 var (
 	ErrInvalidRequest = errors.New("admin: invalid request")
-	slugPattern       = regexp.MustCompile(`^[a-z][a-z0-9-]{1,62}$`)
+	slugPattern       = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
 	uuidPattern       = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+	reservedSlugs     = map[string]struct{}{
+		"admin": {}, "api": {}, "healthz": {}, "readyz": {}, "metrics": {},
+		"debug": {}, "static": {}, "assets": {}, "v1": {}, ".well-known": {},
+	}
+	forbiddenStaticHeaders = map[string]struct{}{
+		"connection": {}, "keep-alive": {}, "proxy-authenticate": {}, "proxy-authorization": {},
+		"te": {}, "trailer": {}, "transfer-encoding": {}, "upgrade": {},
+	}
 )
 
 func validateRouteWrite(write RouteWrite, create bool) error {
-	if !slugPattern.MatchString(write.Slug) || strings.TrimSpace(write.DisplayName) == "" || len(write.DisplayName) > 200 ||
+	if !validRouteSlug(write.Slug) || strings.TrimSpace(write.DisplayName) == "" || len(write.DisplayName) > 200 ||
 		write.RequestTimeout < 100*time.Millisecond || write.RequestTimeout > 5*time.Minute ||
 		(create && write.Version != 0) || (!create && write.Version < 1) {
 		return ErrInvalidRequest
@@ -35,22 +42,29 @@ func validateRouteWrite(write RouteWrite, create bool) error {
 	if write.UpstreamAuthMode == routing.UpstreamAuthNone {
 		return validNoSecret(write)
 	}
-	if write.RemoveUpstreamSecret || (create && emptySecret(write.UpstreamSecret)) {
+	if write.RemoveUpstreamSecret || (create && write.UpstreamSecret == nil) {
 		return ErrInvalidRequest
 	}
-	if emptySecret(write.UpstreamSecret) {
+	if write.UpstreamSecret == nil {
 		return nil
 	}
 	if write.UpstreamAuthMode == routing.UpstreamAuthStaticBearer {
-		var value string
-		if json.Unmarshal(write.UpstreamSecret, &value) != nil || value == "" {
+		if write.UpstreamSecret.BearerToken == nil || *write.UpstreamSecret.BearerToken == "" ||
+			strings.ContainsAny(*write.UpstreamSecret.BearerToken, "\r\n\x00") || write.UpstreamSecret.Headers != nil {
 			return ErrInvalidRequest
 		}
 		return nil
 	}
-	var headers map[string]string
-	if json.Unmarshal(write.UpstreamSecret, &headers) != nil || len(headers) == 0 {
+	if write.UpstreamSecret.BearerToken != nil || len(write.UpstreamSecret.Headers) == 0 {
 		return ErrInvalidRequest
+	}
+	for name, value := range write.UpstreamSecret.Headers {
+		lowerName := strings.ToLower(name)
+		_, forbidden := forbiddenStaticHeaders[lowerName]
+		if !validHeaderName(name) || forbidden || strings.HasPrefix(lowerName, "x-mcp-router-") ||
+			value == "" || strings.ContainsAny(value, "\r\n\x00") {
+			return ErrInvalidRequest
+		}
 	}
 	return nil
 }
@@ -61,26 +75,48 @@ func normalizeRouteUpdate(write RouteWrite, previous Route) (RouteWrite, error) 
 		return write, nil
 	}
 	modeChanged := write.UpstreamAuthMode != previous.UpstreamAuthMode
-	if emptySecret(write.UpstreamSecret) && (modeChanged || !previous.SecretConfigured) {
+	if write.UpstreamSecret == nil && (modeChanged || !previous.SecretConfigured) {
 		return RouteWrite{}, ErrInvalidRequest
 	}
 	return write, nil
 }
 
 func validNoSecret(write RouteWrite) error {
-	if !emptySecret(write.UpstreamSecret) {
+	if write.UpstreamSecret != nil {
 		return ErrInvalidRequest
 	}
 	return nil
 }
 
-func emptySecret(secret json.RawMessage) bool {
-	return len(secret) == 0 || bytes.Equal(bytes.TrimSpace(secret), []byte("null"))
+func validRouteSlug(slug string) bool {
+	if !slugPattern.MatchString(slug) {
+		return false
+	}
+	_, reserved := reservedSlugs[slug]
+	return !reserved
+}
+
+func validHeaderName(name string) bool {
+	if name == "" {
+		return false
+	}
+	for index := range len(name) {
+		character := name[index]
+		if ('a' <= character && character <= 'z') || ('A' <= character && character <= 'Z') ||
+			('0' <= character && character <= '9') || strings.ContainsRune("!#$%&'*+-.^_`|~", rune(character)) {
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 func validateRuleWrite(write RewriteRuleWrite, context RewriteContext) error {
-	if strings.TrimSpace(write.Name) == "" || len(write.Name) > 200 || write.Version < 0 || len(write.Operations) == 0 ||
+	if strings.TrimSpace(write.Name) == "" || len(write.Name) > 200 || write.Priority < 0 || write.Priority > 1_000_000 || write.Version < 0 || len(write.Operations) == 0 ||
 		(!validMatcher(write.MatchMethod) || !validMatcher(write.MatchName)) {
+		return ErrInvalidRequest
+	}
+	if err := rewrite.ValidateRule(rewrite.RewriteRule{Operations: write.Operations}); err != nil {
 		return ErrInvalidRequest
 	}
 	for _, operation := range write.Operations {

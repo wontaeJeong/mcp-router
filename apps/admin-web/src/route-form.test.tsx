@@ -7,6 +7,20 @@ import { ConflictNotice, RouteForm } from "./route-form";
 import { route } from "./test-fixtures";
 
 describe("RouteForm", () => {
+  it("exposes Chrome-compatible native slug constraints", async () => {
+    const user = userEvent.setup();
+    render(<RouteForm onCancel={vi.fn()} onSave={vi.fn()} />);
+    const slug = screen.getByLabelText("Slug");
+    const pattern = slug.getAttribute("pattern") ?? "";
+
+    expect(() => new RegExp(pattern, "v")).not.toThrow();
+    await user.type(slug, "Invalid slug");
+    expect(slug).toBeInvalid();
+    await user.clear(slug);
+    await user.type(slug, "valid-slug");
+    expect(slug).toBeValid();
+  });
+
   it("rejects an invalid slug before creating a route", async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
@@ -31,9 +45,46 @@ describe("RouteForm", () => {
     await user.click(screen.getByLabelText("Replace secret"));
     await user.type(screen.getByLabelText(/^Replacement secret/), "new-token");
     await user.click(screen.getByRole("button", { name: "Save route" }));
-    expect(onSave).toHaveBeenCalledWith(
-      expect.objectContaining({ upstreamSecret: { bearerToken: "new-token" } }),
+    expect(onSave).toHaveBeenCalledWith({
+      mcpName: route.mcpName,
+      displayName: route.displayName,
+      description: route.description,
+      upstreamUrl: route.upstreamUrl,
+      upstreamAuthMode: "static_bearer",
+      upstreamSecret: { bearerToken: "new-token" },
+      removeUpstreamSecret: false,
+      enabled: true,
+      requestTimeoutMs: route.requestTimeoutMs,
+      version: route.version,
+    });
+  });
+
+  it("wraps static headers in the typed secret payload", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<RouteForm route={route} onCancel={vi.fn()} onSave={onSave} />);
+    await user.selectOptions(
+      screen.getByLabelText("Upstream authentication"),
+      "static_headers",
     );
+    await user.click(screen.getByLabelText("Replace secret"));
+    await user.click(screen.getByLabelText(/^Replacement secret/));
+    await user.paste('{"X-API-Key":"value","X-Tenant":"router"}');
+    await user.click(screen.getByRole("button", { name: "Save route" }));
+    expect(onSave).toHaveBeenCalledWith({
+      mcpName: route.mcpName,
+      displayName: route.displayName,
+      description: route.description,
+      upstreamUrl: route.upstreamUrl,
+      upstreamAuthMode: "static_headers",
+      upstreamSecret: {
+        headers: { "X-API-Key": "value", "X-Tenant": "router" },
+      },
+      removeUpstreamSecret: false,
+      enabled: true,
+      requestTimeoutMs: route.requestTimeoutMs,
+      version: route.version,
+    });
   });
 
   it("rejects an invalid URL while editing", async () => {

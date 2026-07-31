@@ -9,7 +9,7 @@ Streamable HTTP and SSE already define transport, session, cancellation, content
 
 ## Decision
 
-Use `net/http`, `chi`, and `httputil.ReverseProxy`. Route every method on `/mcp/{slug}` directly to the stored upstream URL. Preserve request context, query, methods, MCP/session headers, statuses, response headers, trailers, chunking, and SSE flushing. Remove inbound credentials and inject only Router-trusted identity and configured upstream authentication.
+Use `net/http`, `chi`, and `httputil.ReverseProxy`. Route every method on `/{mcp_name}/mcp` directly to the stored upstream URL. Preserve request context, query, methods, MCP/session headers, statuses, response headers, trailers, chunking, and SSE flushing. Remove inbound credentials and inject only Router-trusted identity and configured upstream authentication.
 
 ## Consequences
 

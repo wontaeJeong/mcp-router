@@ -5,7 +5,7 @@ import { ApiError, type Route, type RouteWrite } from "./api";
 import { Button, ErrorMessage, Panel } from "./ui";
 
 const routeSchema = z.object({
-  slug: z.string().regex(/^[a-z][a-z0-9-]{1,62}$/),
+  mcpName: z.string().regex(/^[a-z][a-z0-9-]{0,62}$/),
   displayName: z.string().min(1).max(200),
   description: z.string(),
   upstreamUrl: z.url(),
@@ -17,7 +17,7 @@ type FormValues = z.infer<typeof routeSchema>;
 function initialValues(route?: Route): FormValues {
   return route === undefined
     ? {
-        slug: "",
+        mcpName: "",
         displayName: "",
         description: "",
         upstreamUrl: "https://",
@@ -60,7 +60,9 @@ export function RouteForm({
         upstreamSecret = { bearerToken: secret };
       if (authMode === "static_headers") {
         try {
-          upstreamSecret = headersSchema.parse(JSON.parse(secret));
+          upstreamSecret = {
+            headers: headersSchema.parse(JSON.parse(secret)),
+          };
         } catch (error) {
           setErrors([
             error instanceof Error
@@ -92,9 +94,9 @@ export function RouteForm({
           Slug
           <input
             required
-            name="slug"
-            defaultValue={values.slug}
-            pattern="[a-z][a-z0-9\\-]{1,62}"
+            name="mcpName"
+            defaultValue={values.mcpName}
+            pattern="[a-z](?:[a-z0-9]|-){0,62}"
           />
         </label>
         <label>

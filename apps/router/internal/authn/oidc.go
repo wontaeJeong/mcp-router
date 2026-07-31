@@ -120,7 +120,7 @@ func (validator *OIDCIDTokenValidator) Validate(ctx context.Context, rawToken st
 	if err := validator.validateClaims(claims); err != nil {
 		return nil, fmt.Errorf("claims: %w", ErrInvalidToken)
 	}
-	return &identity.Identity{
+	principal := identity.ProjectForRewrite(identity.Identity{
 		Subject:  claims.subject,
 		Issuer:   claims.issuer,
 		Audience: claimAt(claims.raw, "aud"),
@@ -129,8 +129,9 @@ func (validator *OIDCIDTokenValidator) Validate(ctx context.Context, rawToken st
 		Email:    claims.email,
 		Groups:   append([]string(nil), claims.groups...),
 		Roles:    append([]string(nil), claims.roles...),
-		Claims:   projectClaims(claims.raw, validator.config),
-	}, nil
+		Claims:   claims.raw,
+	}, validator.config.RewriteAllowedClaims, validator.config.RewriteDeniedClaims, validator.config.RewriteAllowAllClaims)
+	return &principal, nil
 }
 
 func (validator *OIDCIDTokenValidator) validateClaims(claims oidcClaims) error {

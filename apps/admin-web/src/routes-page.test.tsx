@@ -45,8 +45,8 @@ describe("RoutesPage", () => {
     expect(await screen.findByText("Weather MCP")).toBeInTheDocument();
     expect(screen.getByText("weather")).toBeInTheDocument();
     expect(
-      screen.getByText(`${window.location.origin}/mcp/weather`),
-    ).toBeInTheDocument();
+      screen.getByText(`${window.location.origin}/weather/mcp`),
+    ).toHaveAttribute("title", `${window.location.origin}/weather/mcp`);
     expect(screen.getByText(route.upstreamUrl)).toBeInTheDocument();
     expect(screen.getByText("static_bearer")).toBeInTheDocument();
     expect(
@@ -67,7 +67,7 @@ describe("RoutesPage", () => {
     expect(api.updateRoute).toHaveBeenCalledWith(
       route.id,
       {
-        slug: route.slug,
+        mcpName: route.mcpName,
         displayName: route.displayName,
         description: route.description,
         upstreamUrl: route.upstreamUrl,

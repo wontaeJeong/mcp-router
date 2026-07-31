@@ -19,7 +19,7 @@ func NewHandler(resolver Resolver, forwarder Forwarder) http.Handler {
 }
 
 func (handler handler) ServeHTTP(response http.ResponseWriter, request *http.Request) {
-	slug, ok := slugFromPath(request.URL.Path)
+	slug, ok := mcpNameFromPath(request.URL.Path)
 	if !ok {
 		http.NotFound(response, request)
 		return
@@ -47,11 +47,32 @@ func (handler handler) ServeHTTP(response http.ResponseWriter, request *http.Req
 	})
 }
 
-func slugFromPath(path string) (string, bool) {
-	const prefix = "/mcp/"
-	if !strings.HasPrefix(path, prefix) {
+func mcpNameFromPath(path string) (string, bool) {
+	const suffix = "/mcp"
+	if !strings.HasPrefix(path, "/") || !strings.HasSuffix(path, suffix) {
 		return "", false
 	}
-	slug := strings.TrimPrefix(path, prefix)
-	return slug, slug != "" && !strings.Contains(slug, "/")
+	name := strings.TrimSuffix(strings.TrimPrefix(path, "/"), suffix)
+	if !validMCPName(name) {
+		return "", false
+	}
+	return name, true
+}
+
+func validMCPName(name string) bool {
+	if len(name) == 0 || len(name) > 63 || name[0] < 'a' || name[0] > 'z' {
+		return false
+	}
+	for index := 1; index < len(name); index++ {
+		character := name[index]
+		if (character < 'a' || character > 'z') && (character < '0' || character > '9') && character != '-' {
+			return false
+		}
+	}
+	switch name {
+	case "admin", "api", "healthz", "readyz", "metrics", "debug", "static", "assets", "v1", ".well-known":
+		return false
+	default:
+		return true
+	}
 }

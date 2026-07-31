@@ -1,4 +1,4 @@
-.PHONY: bootstrap fmt lint test vet typecheck build check dev local production-like down clean logs migrate migrate-up migrate-down seed token inspector inspector-cli-list inspector-cli-call inspector-router-cli-list test-integration verify-local
+.PHONY: bootstrap fmt lint test vet typecheck build check test-verifiers init-local-env dev local production-like down clean clean-all logs status migrate migrate-up migrate-down seed token inspector inspector-cli-list inspector-cli-call inspector-router-cli-list inspector-router-cli-call test-integration test-inspector verify-local test-local-contracts verify-deploy verify-release-workflow verify-argocd
 
 PNPM := npx --yes pnpm@11.11.0
 PRODUCTION_LIKE_COMPOSE := docker compose -f compose.yaml -f infra/local/compose/production-like.yaml
@@ -29,9 +29,16 @@ build:
 	go build ./...
 	$(PNPM) build
 
-check: lint test vet typecheck build
+check: lint test vet typecheck build test-verifiers
 
-dev:
+test-verifiers:
+	sh ./scripts/test-verifier-interruption.sh
+	sh ./scripts/test-ci-evidence.sh
+
+init-local-env:
+	./scripts/init-local-env.sh
+
+dev: init-local-env
 	docker compose --profile dev up --build
 
 local: dev
@@ -40,13 +47,19 @@ production-like:
 	$(PRODUCTION_LIKE_COMPOSE) --profile production-like up --pull never
 
 down:
-	docker compose --profile dev down
+	./scripts/local-lifecycle.sh down
 
 clean:
-	docker compose --profile dev down --volumes --remove-orphans
+	./scripts/local-lifecycle.sh clean
+
+clean-all:
+	./scripts/local-lifecycle.sh clean-all
 
 logs:
 	docker compose --profile dev logs -f
+
+status:
+	./scripts/local-lifecycle.sh status
 
 migrate:
 	./scripts/migrate.sh up
@@ -63,20 +76,38 @@ token:
 	USER="$(USER)" ./scripts/token.sh
 
 inspector:
-	./scripts/inspector.sh http://localhost:3000/mcp --transport http
+	TOKEN="$$(USER=dev-user ./scripts/token.sh)"; MCP_ROUTER_INTEGRATION=1 ./scripts/inspector-router.sh http://127.0.0.1:8080/mock/mcp --transport http --header "Authorization: Bearer $$TOKEN"
 
 inspector-cli-list:
-	./scripts/inspector.sh --cli http://localhost:3000/mcp --transport http --method tools/list
+	TOKEN="$$(USER=dev-user ./scripts/token.sh)"; MCP_ROUTER_INTEGRATION=1 ./scripts/inspector-router.sh --cli http://127.0.0.1:8080/mock/mcp --transport http --header "Authorization: Bearer $$TOKEN" --method tools/list
 
 inspector-cli-call:
-	./scripts/inspector.sh --cli http://localhost:3000/mcp --transport http --method tools/call --tool-name get_weather --tool-arg city=Seoul --tool-arg unit=celsius
+	TOKEN="$$(USER=dev-user ./scripts/token.sh)"; MCP_ROUTER_INTEGRATION=1 ./scripts/inspector-router.sh --cli http://127.0.0.1:8080/mock/mcp --transport http --header "Authorization: Bearer $$TOKEN" --method tools/call --tool-name get_weather --tool-arg city=Seoul --tool-arg unit=celsius
 
-# Requires Integration's /mcp/mock wiring; set MCP_ROUTER_INTEGRATION=1 deliberately.
+# Requires Integration's /mock/mcp wiring; set MCP_ROUTER_INTEGRATION=1 deliberately.
 inspector-router-cli-list:
-	TOKEN="$$(USER=dev-user ./scripts/token.sh)"; MCP_ROUTER_INTEGRATION="$${MCP_ROUTER_INTEGRATION:-}" ./scripts/inspector-router.sh --cli http://localhost:8080/mcp/mock --transport http --header "Authorization: Bearer $$TOKEN" --method tools/list
+	TOKEN="$$(USER=dev-user ./scripts/token.sh)"; MCP_ROUTER_INTEGRATION="$${MCP_ROUTER_INTEGRATION:-}" ./scripts/inspector-router.sh --cli http://127.0.0.1:8080/mock/mcp --transport http --header "Authorization: Bearer $$TOKEN" --method tools/list
+
+inspector-router-cli-call:
+	TOKEN="$$(USER=dev-user ./scripts/token.sh)"; MCP_ROUTER_INTEGRATION="$${MCP_ROUTER_INTEGRATION:-}" ./scripts/inspector-router.sh --cli http://127.0.0.1:8080/mock/mcp --transport http --header "Authorization: Bearer $$TOKEN" --method tools/call --tool-name get_weather --tool-arg city=Seoul --tool-arg unit=celsius
 
 test-integration:
 	./scripts/test-integration.sh
 
+test-inspector:
+	MCP_ROUTER_INSPECTOR_ACCEPTANCE=1 ./scripts/test-integration.sh
+
 verify-local:
 	sh ./scripts/verify-local.sh
+
+test-local-contracts:
+	./scripts/test-local-contracts.sh
+
+verify-deploy:
+	./deploy/kustomize/verify.sh
+
+verify-release-workflow:
+	./scripts/verify-release-workflow.sh --template
+
+verify-argocd:
+	./scripts/verify-argocd.sh

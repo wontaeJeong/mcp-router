@@ -4,13 +4,13 @@
 
 The engine rewrites request bodies only. It evaluates POST requests with a JSON media type and leaves GET, DELETE, streaming responses, and non-JSON bodies untouched. The default maximum buffered request body is 2 MiB.
 
-Rules match a route plus optional exact JSON-RPC `method` and `params.name`. A null matcher is a wildcard. Enabled rules are sorted by ascending priority and stable rule ID; operations run in that order, so a larger priority value has final precedence.
+Rules match a route plus optional exact JSON-RPC `method` and `params.name`. A null matcher is a wildcard. Enabled rules are sorted by ascending priority, creation time, and stable rule ID; operations run in that order, so a larger priority value has final precedence.
 
 ## Operations
 
 `set`, `delete`, and `replace_body` are valid. Paths use RFC 6901 JSON Pointer escaping, including `~0` for `~` and `~1` for `/`.
 
-`set` and `delete` require a non-root pointer and may target any field in the JSON request body, including JSON-RPC envelope fields and custom top-level fields. `replace_body` is the sole root operation: its `path` must be `""` and its value must be an object literal or an exact template that resolves to an object. It replaces the complete JSON-RPC body. The engine rejects an unknown operation, a root `set` or `delete`, a non-root `replace_body`, a missing required value, or an invalid pointer before persistence.
+`set` and `delete` require a non-root pointer and may target any field in the JSON request body, including JSON-RPC envelope fields and custom top-level fields. `replace_body` is the sole root operation: its `path` must be `""`, its value must be an object literal or an exact template that resolves to an object, and it must be the rule's only operation. It replaces the complete JSON-RPC body. Within one rule, an operation cannot mutate a strict descendant of a path deleted by an earlier operation. The engine rejects these conflicts, an unknown operation, a root `set` or `delete`, a non-root `replace_body`, a missing required value, or an invalid pointer before persistence.
 
 ## Mutation semantics
 
@@ -48,4 +48,4 @@ The engine executes no JavaScript, Lua, jq, shell, regex replacement language, n
 
 ## Preview parity
 
-The Admin preview endpoint must call the same parser, validator, matcher, ordering, template expansion, and mutation implementation used by live proxying. Preview returns matched rules, before/after JSON, operation trace, and warnings without persisting request content or identity samples.
+The Admin preview endpoint must call the same parser, validator, matcher, ordering, template expansion, and mutation implementation used by live proxying. A successful Preview returns matched rules, before/after JSON, operation trace, used claims, warnings, and an empty errors list without persisting request content or identity samples. Fatal validation or mutation errors remain sanitized HTTP 422 responses rather than partial Preview results.

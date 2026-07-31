@@ -1,0 +1,55 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: mcp-router-secrets
+$patch: delete
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: router
+$patch: delete
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mcp-router-config
+data:
+  MCP_ROUTER_TRUSTED_PROXY_CIDRS: ""
+  MCP_ROUTER_LOCAL_PROFILE: "true"
+  ALLOW_PRIVATE_UPSTREAMS: "true"
+  ADMIN_COOKIE_SECURE: "false"
+  OIDC_ISSUER: http://keycloak.mcp-router-e2e.svc.cluster.local:8080/realms/mcp-router-local
+  OIDC_ALLOWED_AUDIENCES: mcp-inspector-dev
+  OIDC_LOGIN_ID_CLAIM: loginid
+  OIDC_GROUPS_CLAIM: groups
+  OIDC_REWRITE_ALLOWED_CLAIMS: department
+  ADMIN_OIDC_ISSUER: http://keycloak.mcp-router-e2e.svc.cluster.local:8080/realms/mcp-router-local
+  ADMIN_OIDC_CLIENT_ID: mcp-router-admin
+  ADMIN_OIDC_REDIRECT_URL: http://localhost:18080/admin/oidc/callback
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: router
+spec:
+  replicas: 1
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: admin-web
+spec:
+  replicas: 1
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: router
+$patch: delete
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: admin-web
+$patch: delete

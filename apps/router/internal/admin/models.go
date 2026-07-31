@@ -1,7 +1,6 @@
 package admin
 
 import (
-	"encoding/json"
 	"errors"
 	"time"
 
@@ -38,11 +37,16 @@ type RouteWrite struct {
 	Description          string
 	UpstreamURL          string
 	UpstreamAuthMode     routing.UpstreamAuthMode
-	UpstreamSecret       json.RawMessage
+	UpstreamSecret       *UpstreamSecret
 	RemoveUpstreamSecret bool
 	Enabled              bool
 	RequestTimeout       time.Duration
 	Version              int64
+}
+
+type UpstreamSecret struct {
+	BearerToken *string           `json:"bearerToken,omitempty"`
+	Headers     map[string]string `json:"headers,omitempty"`
 }
 
 type RouteListQuery struct {

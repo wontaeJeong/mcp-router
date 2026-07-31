@@ -1,0 +1,25 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: mcp-router
+  namespace: argocd
+spec:
+  description: MCP Router environment deployments
+  sourceRepos:
+    - https://github.com/OWNER/mcp-router.git
+    - git://mcp-router-git.argocd.svc.cluster.local/repository.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: mcp-router-dev
+    - server: https://kubernetes.default.svc
+      namespace: mcp-router-staging
+    - server: https://kubernetes.default.svc
+      namespace: mcp-router-production
+    - server: https://kubernetes.default.svc
+      namespace: mcp-router-e2e
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"

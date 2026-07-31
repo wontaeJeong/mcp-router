@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { type AdminIdentity, adminApi, type RouteWrite } from "./api";
+import { publicMcpPath } from "./public-route";
 import { RewriteWorkspace } from "./rewrite-workspace";
 import { ConflictNotice, RouteForm } from "./route-form";
 import { Button, DataState, ErrorMessage, Panel, Status } from "./ui";
@@ -61,7 +62,7 @@ export function RouteDetailPage({
             Routes
           </Link>
           <h1>{current.displayName}</h1>
-          <code>/mcp/{current.slug}</code>
+          <code>{publicMcpPath(current.mcpName)}</code>
         </div>
         <div className="actions">
           <Button onClick={() => test.mutate()} disabled={test.isPending}>

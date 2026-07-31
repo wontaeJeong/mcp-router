@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"net/url"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -16,19 +16,23 @@ import (
 )
 
 type HTTPDependencies struct {
-	OIDC           OIDCClient
-	OIDCConfig     OIDCConfig
-	States         *StateStore
-	Sessions       *session.Manager
-	Routes         RouteRepository
-	Rules          RewriteRuleRepository
-	Audit          audit.Repository
-	Connection     ConnectionTester
-	Preview        Previewer
-	RewriteContext RewriteContext
+	OIDC              OIDCClient
+	OIDCConfig        OIDCConfig
+	States            *StateStore
+	Sessions          *session.Manager
+	Routes            RouteRepository
+	Rules             RewriteRuleRepository
+	Audit             audit.Repository
+	Connection        ConnectionTester
+	Preview           Previewer
+	RewriteContext    RewriteContext
+	TrustedProxyCIDRs []netip.Prefix
 }
 
-type HTTPHandler struct{ dependencies HTTPDependencies }
+type HTTPHandler struct {
+	dependencies HTTPDependencies
+	authorizer   *SessionAuthorizer
+}
 
 func NewHTTPHandler(dependencies HTTPDependencies) (*HTTPHandler, error) {
 	if dependencies.OIDC == nil || !dependencies.OIDCConfig.Valid() || dependencies.States == nil || dependencies.Sessions == nil ||
@@ -38,28 +42,33 @@ func NewHTTPHandler(dependencies HTTPDependencies) (*HTTPHandler, error) {
 	if dependencies.RewriteContext == nil {
 		dependencies.RewriteContext = NewRewriteContext(nil, nil, false)
 	}
-	return &HTTPHandler{dependencies: dependencies}, nil
+	authorizer, err := NewSessionAuthorizer(dependencies.Sessions, dependencies.OIDCConfig.AllowedGroups)
+	if err != nil {
+		return nil, err
+	}
+	return &HTTPHandler{dependencies: dependencies, authorizer: authorizer}, nil
 }
 
 func (handler *HTTPHandler) Router() http.Handler {
 	router := chi.NewRouter()
 	router.Get("/admin/login", handler.login)
 	router.Get("/admin/oidc/callback", handler.callback)
-	router.Route("/api/admin", func(api chi.Router) {
+	router.Route("/api/v1", func(api chi.Router) {
+		api.Use(handler.authorizer.Middleware)
 		api.Get("/me", handler.me)
 		api.Get("/rewrite-context-schema", handler.rewriteContextSchema)
 		api.Post("/logout", handler.logout)
-		api.Get("/routes", handler.listRoutes)
-		api.Post("/routes", handler.createRoute)
-		api.Get("/routes/{id}", handler.getRoute)
-		api.Put("/routes/{id}", handler.updateRoute)
-		api.Delete("/routes/{id}", handler.disableRoute)
-		api.Post("/routes/{id}/connection-test", handler.connectionTest)
-		api.Get("/routes/{id}/rewrite-rules", handler.listRules)
-		api.Post("/routes/{id}/rewrite-rules", handler.createRule)
-		api.Put("/routes/{id}/rewrite-rules/{ruleID}", handler.updateRule)
-		api.Delete("/routes/{id}/rewrite-rules/{ruleID}", handler.deleteRule)
-		api.Post("/routes/{id}/rewrite-preview", handler.preview)
+		api.Get("/mcps", handler.listRoutes)
+		api.Post("/mcps", handler.createRoute)
+		api.Get("/mcps/{id}", handler.getRoute)
+		api.Put("/mcps/{id}", handler.updateRoute)
+		api.Delete("/mcps/{id}", handler.disableRoute)
+		api.Post("/mcps/{id}/connection-test", handler.connectionTest)
+		api.Get("/mcps/{id}/rewrite-rules", handler.listRules)
+		api.Post("/mcps/{id}/rewrite-rules", handler.createRule)
+		api.Put("/mcps/{id}/rewrite-rules/{ruleID}", handler.updateRule)
+		api.Delete("/mcps/{id}/rewrite-rules/{ruleID}", handler.deleteRule)
+		api.Post("/mcps/{id}/rewrite-preview", handler.preview)
 		api.Get("/audit-events", handler.listAudit)
 	})
 	return router
@@ -80,7 +89,7 @@ func (handler *HTTPHandler) login(writer http.ResponseWriter, request *http.Requ
 }
 
 func (handler *HTTPHandler) callback(writer http.ResponseWriter, request *http.Request) {
-	if !callbackMatches(request, handler.dependencies.OIDCConfig.RedirectURL) {
+	if !callbackMatches(request, handler.dependencies.OIDCConfig.RedirectURL, handler.dependencies.TrustedProxyCIDRs) {
 		writeProblem(writer, request, http.StatusBadRequest, "invalid_callback")
 		return
 	}
@@ -120,21 +129,6 @@ func (handler *HTTPHandler) callback(writer http.ResponseWriter, request *http.R
 	http.Redirect(writer, request, "/admin/", http.StatusFound)
 }
 
-func callbackMatches(request *http.Request, configured string) bool {
-	target, err := url.Parse(configured)
-	if err != nil || request.Host != target.Host || request.URL.Path != target.Path {
-		return false
-	}
-	scheme := request.URL.Scheme
-	if scheme == "" {
-		scheme = "http"
-		if request.TLS != nil {
-			scheme = "https"
-		}
-	}
-	return scheme == target.Scheme
-}
-
 func (handler *HTTPHandler) me(writer http.ResponseWriter, request *http.Request) {
 	authentication, err := handler.dependencies.Sessions.Authenticate(request.Context(), request)
 	if err != nil {
@@ -160,6 +154,10 @@ func writeSessionProblem(writer http.ResponseWriter, request *http.Request, err 
 	}
 	if errors.Is(err, session.ErrCSRF) || errors.Is(err, session.ErrOrigin) {
 		writeProblem(writer, request, http.StatusForbidden, "csrf_failed")
+		return
+	}
+	if errors.Is(err, ErrNotAdmin) {
+		writeProblem(writer, request, http.StatusForbidden, "admin_group_required")
 		return
 	}
 	writeProblem(writer, request, http.StatusInternalServerError, "internal_error")

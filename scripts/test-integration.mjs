@@ -57,8 +57,15 @@ INSERT INTO rewrite_rules (id, route_id, name, enabled, priority, match_method, 
 }
 
 function createWrongAudienceClient() {
-  execFileSync("docker", ["compose", "exec", "-T", "keycloak", "/opt/keycloak/bin/kcadm.sh", "config", "credentials", "--server", "http://localhost:8080", "--realm", "master", "--user", "admin", "--password", "local-test-password"], { stdio: "ignore" });
-  execFileSync("docker", ["compose", "exec", "-T", "keycloak", "/opt/keycloak/bin/kcadm.sh", "create", "clients", "-r", "mcp-router-local", "-s", "clientId=mcp-router-wrong-audience", "-s", "enabled=true", "-s", "publicClient=true", "-s", "directAccessGrantsEnabled=true", "-s", "standardFlowEnabled=false"], { stdio: "ignore" });
+  const username = process.env.KEYCLOAK_ADMIN;
+  const password = process.env.KEYCLOAK_ADMIN_PASSWORD;
+  if (!username || !password) fail("generated Keycloak bootstrap credentials are unavailable");
+  try {
+    execFileSync("docker", ["compose", "exec", "-T", "-e", "KC_CLI_PASSWORD", "keycloak", "/opt/keycloak/bin/kcadm.sh", "config", "credentials", "--config", "/tmp/mcp-router-kcadm.config", "--server", "http://localhost:8180", "--realm", "master", "--user", username], { env: { ...process.env, KC_CLI_PASSWORD: password }, stdio: "ignore" });
+    execFileSync("docker", ["compose", "exec", "-T", "keycloak", "/opt/keycloak/bin/kcadm.sh", "create", "clients", "--config", "/tmp/mcp-router-kcadm.config", "-r", "mcp-router-local", "-s", "clientId=mcp-router-wrong-audience", "-s", "enabled=true", "-s", "publicClient=true", "-s", "directAccessGrantsEnabled=true", "-s", "standardFlowEnabled=false"], { stdio: "ignore" });
+  } catch {
+    fail("Keycloak wrong-audience client bootstrap failed");
+  }
 }
 
 async function token(clientID = "mcp-inspector-dev") {
@@ -78,7 +85,7 @@ function body(method, arguments_) {
 }
 
 async function mcp(tokenValue, payload, authorization = true) {
-  return fetch(`${mcpRouter}/mcp/mock`, { method: "POST", headers: { accept: "application/json, text/event-stream", "content-type": "application/json", ...(authorization ? { authorization: `Bearer ${tokenValue}` } : {}) }, body: payload });
+  return fetch(`${mcpRouter}/mock/mcp`, { method: "POST", headers: { accept: "application/json, text/event-stream", "content-type": "application/json", ...(authorization ? { authorization: `Bearer ${tokenValue}` } : {}) }, body: payload });
 }
 
 function decodedMcpArguments(response) {
@@ -135,7 +142,7 @@ async function adminSession(username) {
     record("adminCallback", { status: callbackResponse.status, sessionCreated: hasAdminCookie, errorCode: typeof callbackBody.title === "string" ? callbackBody.title.replaceAll(" ", "_") : "callback_failed" });
     fail("Router did not create an admin session");
   }
-  const me = await request(`${router}/api/admin/me`);
+  const me = await request(`${router}/api/v1/me`);
   if (!me.ok) fail("admin session could not access its identity");
   const identity = await parseJSON(me);
   if (typeof identity.csrfToken !== "string") fail("admin session did not provide CSRF token");
@@ -184,7 +191,7 @@ async function main() {
 
   const admin = await adminSession("dev-admin");
   const previewInput = { identity: { sub: "local-subject", loginid: "dev-user", issuer: "local", groups: ["mcp-router-users"], claims: { department: "engineering", employee_id: "local-employee-1001" } }, body: JSON.parse(original) };
-  const preview = await admin.request(`${router}/api/admin/routes/${routeID}/rewrite-preview`, { method: "POST", headers: { "content-type": "application/json", "x-csrf-token": admin.csrf, origin: router }, body: JSON.stringify(previewInput) });
+  const preview = await admin.request(`${router}/api/v1/mcps/${routeID}/rewrite-preview`, { method: "POST", headers: { "content-type": "application/json", "x-csrf-token": admin.csrf, origin: router }, body: JSON.stringify(previewInput) });
   if (!preview.ok) fail("admin preview failed");
   const previewBody = await parseJSON(preview);
   const parity = JSON.stringify(canonicalJSON(previewBody.after)) === JSON.stringify(canonicalJSON({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "echo_arguments", arguments: arguments_ } }));

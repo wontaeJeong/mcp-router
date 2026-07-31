@@ -1,6 +1,8 @@
 package authn
 
 import (
+	"context"
+	"net/http"
 	"testing"
 	"time"
 )
@@ -154,5 +156,114 @@ func TestParseConfig_allows_compose_localhost_subdomain_but_rejects_dotted_publi
 				t.Fatalf("issuer %q valid = %t, error = %v", test.issuer, test.valid, err)
 			}
 		})
+	}
+}
+
+func TestParseConfig_allows_exact_cluster_local_HTTP_issuer_only_in_local_profile(t *testing.T) {
+	// Given
+	environment := map[string]string{
+		"OIDC_ALLOWED_AUDIENCES":  "mcp-client",
+		"OIDC_ALLOWED_ALGORITHMS": "RS256",
+		"OIDC_LOGIN_ID_CLAIM":     "loginid",
+		"OIDC_GROUPS_CLAIM":       "groups",
+		"OIDC_CLOCK_SKEW":         "30s",
+		"OIDC_MAX_TOKEN_AGE":      "15m",
+	}
+	tests := []struct {
+		name         string
+		issuer       string
+		localProfile string
+		valid        bool
+	}{
+		{name: "exact issuer in local profile", issuer: "http://keycloak.mcp-router-e2e.svc.cluster.local:8080/realms/mcp-router-local", localProfile: "true", valid: true},
+		{name: "exact issuer in default profile", issuer: "http://keycloak.mcp-router-e2e.svc.cluster.local:8080/realms/mcp-router-local", valid: false},
+		{name: "arbitrary service in namespace", issuer: "http://other.mcp-router-e2e.svc.cluster.local:8080/realms/mcp-router-local", localProfile: "true", valid: false},
+		{name: "wrong namespace", issuer: "http://keycloak.default.svc.cluster.local:8080/realms/mcp-router-local", localProfile: "true", valid: false},
+		{name: "wrong realm", issuer: "http://keycloak.mcp-router-e2e.svc.cluster.local:8080/realms/other", localProfile: "true", valid: false},
+		{name: "wrong port", issuer: "http://keycloak.mcp-router-e2e.svc.cluster.local:8081/realms/mcp-router-local", localProfile: "true", valid: false},
+		{name: "external HTTP issuer", issuer: "http://issuer.example/realms/mcp-router-local", localProfile: "true", valid: false},
+		{name: "userinfo", issuer: "http://user@keycloak.mcp-router-e2e.svc.cluster.local:8080/realms/mcp-router-local", localProfile: "true", valid: false},
+		{name: "query", issuer: "http://keycloak.mcp-router-e2e.svc.cluster.local:8080/realms/mcp-router-local?tenant=e2e", localProfile: "true", valid: false},
+		{name: "fragment", issuer: "http://keycloak.mcp-router-e2e.svc.cluster.local:8080/realms/mcp-router-local#e2e", localProfile: "true", valid: false},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			// When
+			environment["OIDC_ISSUER"] = test.issuer
+			environment["MCP_ROUTER_LOCAL_PROFILE"] = test.localProfile
+			_, err := ParseConfig(func(name string) string { return environment[name] })
+
+			// Then
+			if (err == nil) != test.valid {
+				t.Fatalf("issuer %q with local profile %q valid = %t, error = %v", test.issuer, test.localProfile, test.valid, err)
+			}
+		})
+	}
+}
+
+func TestOIDCIDTokenValidator_allows_cluster_local_HTTP_fetches_only_for_exact_host(t *testing.T) {
+	// Given
+	environment := map[string]string{
+		"OIDC_ISSUER":              localE2EIssuer,
+		"OIDC_ALLOWED_AUDIENCES":   "mcp-client",
+		"OIDC_ALLOWED_ALGORITHMS":  "RS256",
+		"OIDC_LOGIN_ID_CLAIM":      "loginid",
+		"OIDC_GROUPS_CLAIM":        "groups",
+		"OIDC_CLOCK_SKEW":          "30s",
+		"OIDC_MAX_TOKEN_AGE":       "15m",
+		"MCP_ROUTER_LOCAL_PROFILE": "true",
+	}
+	config, err := ParseConfig(func(name string) string { return environment[name] })
+	if err != nil {
+		t.Fatalf("parse config: %v", err)
+	}
+	validator, err := NewOIDCIDTokenValidator(config, WithHTTPPolicy(testHTTPPolicy{client: &http.Client{}}))
+	if err != nil {
+		t.Fatalf("new validator: %v", err)
+	}
+	tests := []struct {
+		name    string
+		address string
+		valid   bool
+	}{
+		{name: "exact host JWKS", address: "http://keycloak.mcp-router-e2e.svc.cluster.local:8080/realms/mcp-router-local/protocol/openid-connect/certs", valid: true},
+		{name: "arbitrary service", address: "http://other.mcp-router-e2e.svc.cluster.local:8080/keys", valid: false},
+		{name: "wrong namespace", address: "http://keycloak.default.svc.cluster.local:8080/keys", valid: false},
+		{name: "wrong port", address: "http://keycloak.mcp-router-e2e.svc.cluster.local:8081/keys", valid: false},
+		{name: "external host", address: "http://issuer.example/keys", valid: false},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			// When
+			err := validator.validateFetchURL(context.Background(), test.address)
+
+			// Then
+			if (err == nil) != test.valid {
+				t.Fatalf("fetch URL %q valid = %t, error = %v", test.address, test.valid, err)
+			}
+		})
+	}
+}
+
+func TestNewOIDCIDTokenValidator_rejects_cluster_local_HTTP_issuer_without_local_profile(t *testing.T) {
+	// Given
+	config := Config{
+		Issuer:            localE2EIssuer,
+		AllowedAudiences:  []string{"mcp-client"},
+		AllowedAlgorithms: []string{"RS256"},
+		LoginIDClaim:      "loginid",
+		GroupsClaim:       "groups",
+		ClockSkew:         30 * time.Second,
+		MaxTokenAge:       15 * time.Minute,
+	}
+
+	// When
+	_, err := NewOIDCIDTokenValidator(config)
+
+	// Then
+	if err == nil {
+		t.Fatal("expected cluster-local HTTP issuer rejection without local profile")
 	}
 }

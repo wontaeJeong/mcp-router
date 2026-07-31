@@ -1,9 +1,11 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -13,6 +15,11 @@ import (
 
 func TestRouteStore_CRUD_conflicts_encryption_and_pagination(t *testing.T) {
 	pool := integrationPool(t)
+	t.Cleanup(func() {
+		if _, err := pool.Exec(context.Background(), `DELETE FROM mcp_routes`); err != nil {
+			t.Errorf("clean route fixtures: %v", err)
+		}
+	})
 	cipher, err := NewSecretCipher([]byte("0123456789abcdef0123456789abcdef"))
 	if err != nil {
 		t.Fatalf("new cipher: %v", err)
@@ -22,8 +29,9 @@ func TestRouteStore_CRUD_conflicts_encryption_and_pagination(t *testing.T) {
 		t.Fatalf("new route store: %v", err)
 	}
 	ctx := context.Background()
-	write := admin.RouteWrite{Slug: "weather", DisplayName: "Weather", UpstreamURL: "https://example.test/mcp",
-		UpstreamAuthMode: routing.UpstreamAuthStaticBearer, UpstreamSecret: json.RawMessage(`"route-token"`),
+	token := "route-token"
+	write := admin.RouteWrite{Slug: "a", DisplayName: "Weather", UpstreamURL: "https://example.test/mcp",
+		UpstreamAuthMode: routing.UpstreamAuthStaticBearer, UpstreamSecret: &admin.UpstreamSecret{BearerToken: &token},
 		Enabled: true, RequestTimeout: time.Second}
 
 	created, err := store.Create(ctx, write)
@@ -38,8 +46,8 @@ func TestRouteStore_CRUD_conflicts_encryption_and_pagination(t *testing.T) {
 		t.Fatalf("resolve route: %v", err)
 	}
 	plaintext, err := cipher.Decrypt(resolved.EncryptedSecret)
-	if err != nil || string(plaintext) != `"route-token"` {
-		t.Fatalf("decrypted secret = %q, err=%v", plaintext, err)
+	if err != nil || string(plaintext) != `{"bearerToken":"route-token"}` {
+		t.Fatalf("stored bearer envelope is not runtime-compatible: %v", err)
 	}
 
 	write.ID, write.Version, write.UpstreamSecret = created.ID, created.Version, nil
@@ -106,5 +114,63 @@ func TestRouteStore_CRUD_conflicts_encryption_and_pagination(t *testing.T) {
 	disabled, err := store.ResolveBySlug(ctx, created.Slug)
 	if err != nil || disabled.Enabled {
 		t.Fatalf("disabled route = %#v, err=%v", disabled, err)
+	}
+}
+
+func TestRouteStore_persists_runtime_credential_envelopes(t *testing.T) {
+	// Given
+	pool := integrationPool(t)
+	t.Cleanup(func() {
+		if _, err := pool.Exec(context.Background(), `DELETE FROM mcp_routes`); err != nil {
+			t.Errorf("clean route fixtures: %v", err)
+		}
+	})
+	cipher, err := NewSecretCipher([]byte("0123456789abcdef0123456789abcdef"))
+	if err != nil {
+		t.Fatalf("new cipher: %v", err)
+	}
+	routes, err := NewRouteStore(pool, cipher)
+	if err != nil {
+		t.Fatalf("new route store: %v", err)
+	}
+	token := "route-token"
+	tests := []struct {
+		name      string
+		mode      routing.UpstreamAuthMode
+		secret    *admin.UpstreamSecret
+		plaintext []byte
+	}{
+		{name: "bearer", mode: routing.UpstreamAuthStaticBearer, secret: &admin.UpstreamSecret{BearerToken: &token}, plaintext: []byte("route-token")},
+		{name: "headers", mode: routing.UpstreamAuthStaticHeaders, secret: &admin.UpstreamSecret{Headers: map[string]string{"X-API-Key": "route-key"}}, plaintext: []byte("route-key")},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			// When
+			created, createErr := routes.Create(context.Background(), admin.RouteWrite{Slug: test.name, DisplayName: test.name,
+				UpstreamURL: "https://example.test/mcp", UpstreamAuthMode: test.mode, UpstreamSecret: test.secret,
+				Enabled: true, RequestTimeout: time.Second})
+			if createErr != nil {
+				t.Fatalf("create route: %v", createErr)
+			}
+			resolved, resolveErr := routes.ResolveBySlug(context.Background(), created.Slug)
+			if resolveErr != nil {
+				t.Fatalf("resolve route: %v", resolveErr)
+			}
+			plaintext, decryptErr := cipher.Decrypt(resolved.EncryptedSecret)
+			if decryptErr != nil {
+				t.Fatalf("decrypt route secret: %v", decryptErr)
+			}
+			if bytes.Contains(resolved.EncryptedSecret, test.plaintext) {
+				t.Fatal("stored ciphertext exposed plaintext credential")
+			}
+			var stored admin.UpstreamSecret
+			decodeErr := json.Unmarshal(plaintext, &stored)
+
+			// Then
+			if decodeErr != nil || !reflect.DeepEqual(stored, *test.secret) {
+				t.Fatalf("stored credential envelope is not runtime-compatible: %v", decodeErr)
+			}
+		})
 	}
 }

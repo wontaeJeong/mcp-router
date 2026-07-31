@@ -13,6 +13,9 @@ import (
 
 var ErrInvalidConfig = errors.New("invalid OIDC configuration")
 
+const localE2EIssuer = "http://keycloak.mcp-router-e2e.svc.cluster.local:8080/realms/mcp-router-local"
+const localE2EIssuerAuthority = "keycloak.mcp-router-e2e.svc.cluster.local:8080"
+
 // Config defines the OIDC ID token validation boundary.
 type Config struct {
 	Issuer                string
@@ -26,6 +29,7 @@ type Config struct {
 	RewriteAllowAllClaims bool
 	ClockSkew             time.Duration
 	MaxTokenAge           time.Duration
+	localProfile          bool
 }
 
 // LoadConfig reads the MCP token-validation configuration from the environment.
@@ -71,6 +75,7 @@ func ParseConfig(lookup func(string) string) (Config, error) {
 		RewriteAllowAllClaims: allowAllClaims,
 		ClockSkew:             clockSkew,
 		MaxTokenAge:           maxTokenAge,
+		localProfile:          localProfile,
 	}
 	if config.RewriteAllowAllClaims && !localProfile {
 		return Config{}, fmt.Errorf("OIDC_REWRITE_ALLOW_ALL_CLAIMS: %w", ErrInvalidConfig)
@@ -83,7 +88,11 @@ func ParseConfig(lookup func(string) string) (Config, error) {
 
 func (config Config) validate() error {
 	issuer, err := url.Parse(config.Issuer)
-	if err != nil || (issuer.Scheme != "https" && !(issuer.Scheme == "http" && isLocalIssuer(issuer))) || issuer.Host == "" || issuer.User != nil || issuer.RawQuery != "" || issuer.Fragment != "" {
+	if err != nil || issuer.Host == "" || issuer.User != nil || issuer.RawQuery != "" || issuer.Fragment != "" {
+		return fmt.Errorf("OIDC_ISSUER: %w", ErrInvalidConfig)
+	}
+	httpIssuerAllowed := issuer.Scheme == "http" && (isLoopbackIssuer(issuer) || config.localProfile && config.Issuer == localE2EIssuer)
+	if issuer.Scheme != "https" && !httpIssuerAllowed {
 		return fmt.Errorf("OIDC_ISSUER: %w", ErrInvalidConfig)
 	}
 	if len(config.AllowedAudiences) == 0 || len(config.AllowedAlgorithms) == 0 || config.LoginIDClaim == "" || config.GroupsClaim == "" || config.MaxTokenAge <= 0 || config.ClockSkew < 0 {
@@ -118,6 +127,10 @@ func defaultDeniedClaims() []string {
 }
 
 func isLocalIssuer(issuer *url.URL) bool {
+	return isLoopbackIssuer(issuer) || issuer.Host == localE2EIssuerAuthority
+}
+
+func isLoopbackIssuer(issuer *url.URL) bool {
 	host := strings.TrimSuffix(strings.ToLower(issuer.Hostname()), ".")
 	if address, err := netip.ParseAddr(host); err == nil {
 		return address.IsLoopback()

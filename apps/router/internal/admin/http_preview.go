@@ -26,7 +26,8 @@ func (handler *HTTPHandler) preview(writer http.ResponseWriter, request *http.Re
 		writeRepositoryProblem(writer, request, err)
 		return
 	}
-	response := previewResponse{MatchedRules: result.MatchedRules, Before: result.Before, After: result.After, Operations: mapOperations(result.Operations), Warnings: result.Warnings}
+	response := previewResponse{MatchedRules: result.MatchedRules, Before: result.Before, After: result.After,
+		Operations: mapOperations(result.Operations), UsedClaims: result.UsedClaims, Warnings: result.Warnings, Errors: result.Errors}
 	if err := handler.appendAudit(request.Context(), toAdminIdentity(authentication), "rewrite.preview", "route", routeID, requestID(request), nil, nil); err != nil {
 		writeProblem(writer, request, http.StatusInternalServerError, "internal_error")
 		return
@@ -70,7 +71,9 @@ type previewResponse struct {
 	Before       json.RawMessage     `json:"before"`
 	After        json.RawMessage     `json:"after"`
 	Operations   []operationResponse `json:"operations"`
+	UsedClaims   []string            `json:"usedClaims"`
 	Warnings     []string            `json:"warnings"`
+	Errors       []string            `json:"errors"`
 }
 
 func mapOperations(operations []rewrite.RewriteOperation) []operationResponse {

@@ -143,6 +143,19 @@ export function RewritePreview({
               <h3>Warnings</h3>
               <p>{result.warnings.join(", ") || "None"}</p>
             </section>
+            <section>
+              <h3>Used claims</h3>
+              <p>{result.usedClaims.join(", ") || "None"}</p>
+            </section>
+            <section>
+              <h3>Errors</h3>
+              <p
+                className={result.errors.length > 0 ? "error" : undefined}
+                role={result.errors.length > 0 ? "alert" : undefined}
+              >
+                {result.errors.join(", ") || "None"}
+              </p>
+            </section>
           </div>
         )}
       </div>

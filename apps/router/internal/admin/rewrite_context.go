@@ -47,7 +47,7 @@ func NewRewriteContext(allowed []string, denied []string, allowAll bool) Rewrite
 }
 
 func (context rewriteContext) Schema() []RewriteContextSchemaEntry {
-	entries := fixedRewriteContextEntries()
+	entries := fixedRewriteContextEntries(context.denied)
 	paths := make(map[string]struct{})
 	for _, path := range context.allowed {
 		if path == "" || deniedClaimPath(path, context.denied) {
@@ -67,8 +67,7 @@ func (context rewriteContext) Schema() []RewriteContextSchemaEntry {
 }
 
 func (context rewriteContext) Project(sample identity.Identity) identity.Identity {
-	sample.Claims = identity.ProjectClaims(sample.Claims, context.allowed, context.denied, context.allowAll)
-	return sample
+	return identity.ProjectForRewrite(sample, context.allowed, context.denied, context.allowAll)
 }
 
 func (context rewriteContext) Validate(operation rewrite.RewriteOperation) error {
@@ -77,13 +76,16 @@ func (context rewriteContext) Validate(operation rewrite.RewriteOperation) error
 	}
 	allowed := make(map[string]struct{})
 	for _, entry := range context.Schema() {
-		if strings.HasPrefix(entry.Key, "${claims.") {
-			allowed[entry.Key] = struct{}{}
-		}
+		allowed[entry.Key] = struct{}{}
 	}
 	for _, key := range templateReference.FindAllString(string(operation.Value), -1) {
 		path, customClaim := strings.CutPrefix(key, "${claims.")
 		if !customClaim {
+			if strings.HasPrefix(key, "${identity.") {
+				if _, found := allowed[key]; !found {
+					return ErrInvalidRequest
+				}
+			}
 			continue
 		}
 		path = strings.TrimSuffix(path, "}")
@@ -100,8 +102,8 @@ func (context rewriteContext) Validate(operation rewrite.RewriteOperation) error
 	return nil
 }
 
-func fixedRewriteContextEntries() []RewriteContextSchemaEntry {
-	return []RewriteContextSchemaEntry{
+func fixedRewriteContextEntries(denied []string) []RewriteContextSchemaEntry {
+	entries := []RewriteContextSchemaEntry{
 		{Key: "${identity.sub}", Label: "Subject", Type: "string", Description: "Verified OIDC subject."},
 		{Key: "${identity.issuer}", Label: "Issuer", Type: "string", Description: "Verified OIDC issuer."},
 		{Key: "${identity.audience}", Label: "Audience", Type: "json", Description: "Verified OIDC audience."},
@@ -114,6 +116,11 @@ func fixedRewriteContextEntries() []RewriteContextSchemaEntry {
 		{Key: "${request.route}", Label: "Route", Type: "string", Description: "Resolved route slug."},
 		{Key: "${request.request_id}", Label: "Trace ID", Type: "string", Description: "Router request identifier."},
 	}
+	return slices.DeleteFunc(entries, func(entry RewriteContextSchemaEntry) bool {
+		return (entry.Key == "${identity.email}" && deniedClaimPath("email", denied)) ||
+			(entry.Key == "${identity.groups}" && deniedClaimPath("groups", denied)) ||
+			(entry.Key == "${identity.roles}" && deniedClaimPath("roles", denied))
+	})
 }
 
 func deniedClaimPath(path string, denied []string) bool {

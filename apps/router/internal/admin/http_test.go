@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"testing"
 	"time"
 
@@ -63,15 +64,38 @@ func TestHTTPHandler_callback_rejects_non_matching_redirect_URL(t *testing.T) {
 	}
 }
 
+func TestHTTPHandler_callback_acceptsForwardedHTTPSFromConfiguredTrustedProxy(t *testing.T) {
+	// Given
+	handler, states := newHTTPHandler(t, fakeOIDC{})
+	state, err := states.Create(time.Now())
+	if err != nil {
+		t.Fatalf("create state: %v", err)
+	}
+	handler.dependencies.OIDC = fakeOIDC{claims: OIDCClaims{Subject: "subject", Nonce: state.Nonce, Values: claims("alice", []string{"admins"})}}
+	handler.dependencies.TrustedProxyCIDRs = []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")}
+	request := httptest.NewRequest(http.MethodGet, "http://router.test/admin/oidc/callback?state="+state.State+"&code=code", nil)
+	request.RemoteAddr = "10.0.0.12:4321"
+	request.Header.Set("X-Forwarded-Proto", "https")
+	response := httptest.NewRecorder()
+
+	// When
+	handler.Router().ServeHTTP(response, request)
+
+	// Then
+	if response.Code != http.StatusFound || response.Header().Get("Location") != "/admin/" {
+		t.Fatalf("callback response = %d, location %q", response.Code, response.Header().Get("Location"))
+	}
+}
+
 func TestHTTPHandler_create_route_redacts_secret_and_maps_conflict(t *testing.T) {
 	// Given
 	handler, _ := newHTTPHandler(t, fakeOIDC{})
 	cookie, csrf := loginCookie(t, handler)
-	body := `{"slug":"weather","displayName":"Weather","description":"","upstreamUrl":"https://example.test/mcp","upstreamAuthMode":"static_bearer","upstreamSecret":"secret","enabled":true,"requestTimeoutMs":1000,"version":0}`
+	body := `{"mcpName":"weather","displayName":"Weather","description":"","upstreamUrl":"https://example.test/mcp","upstreamAuthMode":"static_bearer","upstreamSecret":{"bearerToken":"secret"},"enabled":true,"requestTimeoutMs":1000,"version":0}`
 
 	// When
-	created := serveAdmin(t, handler, http.MethodPost, "/api/admin/routes", body, cookie, csrf)
-	conflict := serveAdmin(t, handler, http.MethodPost, "/api/admin/routes", body, cookie, csrf)
+	created := serveAdmin(t, handler, http.MethodPost, "/api/v1/mcps", body, cookie, csrf)
+	conflict := serveAdmin(t, handler, http.MethodPost, "/api/v1/mcps", body, cookie, csrf)
 
 	// Then
 	if created.Code != http.StatusCreated {
@@ -89,11 +113,11 @@ func TestHTTPHandler_mutation_rejects_csrf_and_preview_returns_adapter_result(t 
 	// Given
 	handler, _ := newHTTPHandler(t, fakeOIDC{})
 	cookie, csrf := loginCookie(t, handler)
-	invalid := serveAdmin(t, handler, http.MethodPost, "/api/admin/routes", `{}`, cookie, "wrong")
+	invalid := serveAdmin(t, handler, http.MethodPost, "/api/v1/mcps", `{}`, cookie, "wrong")
 	body := `{"identity":{"sub":"preview","loginid":"preview","issuer":"issuer","groups":[]},"body":{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{}}}`
 
 	// When
-	preview := serveAdmin(t, handler, http.MethodPost, "/api/admin/routes/11111111-1111-4111-8111-111111111111/rewrite-preview", body, cookie, csrf)
+	preview := serveAdmin(t, handler, http.MethodPost, "/api/v1/mcps/11111111-1111-4111-8111-111111111111/rewrite-preview", body, cookie, csrf)
 
 	// Then
 	if invalid.Code != http.StatusForbidden {
@@ -109,7 +133,7 @@ func TestHTTPHandler_lists_audit_with_pagination_cursor(t *testing.T) {
 	handler, _ := newHTTPHandler(t, fakeOIDC{})
 	handler.dependencies.Audit = auditRepo{page: audit.Page{Items: []audit.Event{{ID: "11111111-1111-4111-8111-111111111111", Action: "route.create", CreatedAt: time.Now()}}, NextCursor: &audit.Cursor{ID: "22222222-2222-4222-8222-222222222222", CreatedAt: time.Now()}}}
 	cookie, _ := loginCookie(t, handler)
-	request := httptest.NewRequest(http.MethodGet, "/api/admin/audit-events?limit=1", nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/audit-events?limit=1", nil)
 	request.AddCookie(cookie)
 	response := httptest.NewRecorder()
 

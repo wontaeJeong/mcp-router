@@ -98,8 +98,12 @@ func (repo *sessionRepo) FindByIDHash(_ context.Context, hash []byte) (session.S
 	}
 	return value, nil
 }
-func (repo *sessionRepo) FindActiveByIDHash(ctx context.Context, hash []byte, _ time.Time) (session.Session, error) {
-	return repo.FindByIDHash(ctx, hash)
+func (repo *sessionRepo) FindActiveByIDHash(ctx context.Context, hash []byte, now time.Time) (session.Session, error) {
+	value, err := repo.FindByIDHash(ctx, hash)
+	if err != nil || !value.ExpiresAt.After(now) || !value.AbsoluteExpiresAt.After(now) {
+		return session.Session{}, session.ErrNotFound
+	}
+	return value, nil
 }
 func (repo *sessionRepo) Touch(context.Context, session.Touch) error { return nil }
 func (repo *sessionRepo) DeleteByIDHash(_ context.Context, hash []byte) error {
@@ -117,7 +121,7 @@ func (repo *routeRepo) Create(_ context.Context, write RouteWrite) (Route, error
 		}
 	}
 	route := Route{ID: "22222222-2222-4222-8222-222222222222", Slug: write.Slug, DisplayName: write.DisplayName,
-		UpstreamURL: write.UpstreamURL, UpstreamAuthMode: write.UpstreamAuthMode, SecretConfigured: len(write.UpstreamSecret) > 0,
+		UpstreamURL: write.UpstreamURL, UpstreamAuthMode: write.UpstreamAuthMode, SecretConfigured: write.UpstreamSecret != nil,
 		Enabled: write.Enabled, RequestTimeout: write.RequestTimeout, Version: 1}
 	repo.routes[route.ID] = route
 	return route, nil
@@ -133,21 +137,21 @@ func (repo *routeRepo) List(context.Context, RouteListQuery) (RoutePage, error) 
 	return RoutePage{}, nil
 }
 func (repo *routeRepo) Update(context.Context, RouteWrite) (Route, error) {
-	return Route{}, ErrConflict
+	return repo.routes["11111111-1111-4111-8111-111111111111"], nil
 }
 func (repo *routeRepo) Delete(context.Context, string, int64) error { return nil }
 
 type ruleRepo struct{}
 
 func (ruleRepo) Create(context.Context, RewriteRuleWrite) (RewriteRule, error) {
-	return RewriteRule{}, nil
+	return RewriteRule{ID: "22222222-2222-4222-8222-222222222222", RouteID: "11111111-1111-4111-8111-111111111111", Name: "inject", Operations: []rewrite.RewriteOperation{}}, nil
 }
 func (ruleRepo) Get(context.Context, string, string) (RewriteRule, error) {
-	return RewriteRule{}, ErrRuleNotFound
+	return RewriteRule{ID: "22222222-2222-4222-8222-222222222222", RouteID: "11111111-1111-4111-8111-111111111111", Name: "inject", Operations: []rewrite.RewriteOperation{}}, nil
 }
 func (ruleRepo) ListByRouteID(context.Context, string) ([]RewriteRule, error) { return nil, nil }
 func (ruleRepo) Update(context.Context, RewriteRuleWrite) (RewriteRule, error) {
-	return RewriteRule{}, nil
+	return RewriteRule{ID: "22222222-2222-4222-8222-222222222222", RouteID: "11111111-1111-4111-8111-111111111111", Name: "inject", Operations: []rewrite.RewriteOperation{}}, nil
 }
 func (ruleRepo) Delete(context.Context, string, string, int64) error { return nil }
 
@@ -167,7 +171,7 @@ func (connection) Test(context.Context, string) ConnectionResult {
 type previewer struct{}
 
 func (previewer) Preview(context.Context, PreviewRequest) (PreviewResult, error) {
-	return PreviewResult{MatchedRules: []string{}, Before: json.RawMessage(`{}`), After: json.RawMessage(`{}`), Operations: []rewrite.RewriteOperation{}, Warnings: []string{}}, nil
+	return PreviewResult{MatchedRules: []string{}, Before: json.RawMessage(`{}`), After: json.RawMessage(`{}`), Operations: []rewrite.RewriteOperation{}, UsedClaims: []string{}, Warnings: []string{}, Errors: []string{}}, nil
 }
 
 type policy struct{ err error }

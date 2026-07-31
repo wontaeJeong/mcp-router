@@ -10,6 +10,8 @@
 
 코드, 테스트, README, 설계 문서가 본 PRD와 충돌하면 원칙적으로 구현과 문서를 PRD에 맞춘다. PRD에 명백한 모순이 있는 경우 `docs/review/prd-issues.md`에 문제와 수정 제안을 기록하고, 구현 편의를 위해 요구사항을 임의로 완화하지 않는다.
 
+현재 재검증 기록은 `docs/review/prd-revalidation-2026-07-15.md`에 있다. 이전 보고서는 당시 상태를 보존하며, 현재 보고서는 실행 증거가 없는 requirement를 PASS로 표시하지 않는다.
+
 ---
 
 ## 2. 제품 개요
@@ -110,6 +112,11 @@ make inspector-cli-call
 - Mock MCP
 - Docker Compose local environment
 - 공식 MCP Inspector 기반 호환성 검증
+- Kustomize 기반 Kubernetes deployment package
+- production-like 환경의 external PostgreSQL 및 External Secrets
+- Argo CD 기반 선언적 배포와 migration PreSync
+- immutable image digest 기반 promotion
+- image scan, SBOM, provenance, Cosign signing 및 CI-only signature verification
 - `/healthz`
 - `/readyz`
 
@@ -127,7 +134,7 @@ make inspector-cli-call
 - Redis
 - message queue
 - multi-tenant
-- Kubernetes 배포
+- 애플리케이션 package가 운영하는 in-cluster PostgreSQL (일회성 e2e 검증 환경 제외)
 - multi-region HA
 - 고급 정책 엔진
 - tool 단위 권한 시스템
@@ -1294,6 +1301,18 @@ Production 기본 설정에서 private, loopback, metadata 주소를 upstream으
 
 README의 명령과 실제 실행 방법이 일치하고 실패 시 명확한 오류가 출력된다.
 
+### AC-25: Kustomize 배포 계약
+
+Kustomize base와 environment overlay가 동일한 application contract를 렌더링하며, production-like overlay는 external PostgreSQL과 External Secrets만 사용한다. 일회성 e2e overlay만 검증용 PostgreSQL과 Keycloak을 포함할 수 있다.
+
+### AC-26: Argo CD 배포 계약
+
+Argo CD Application은 environment overlay를 대상으로 migration PreSync 성공 후 workload를 배포하며, production credential은 External Secrets를 통해 제공한다.
+
+### AC-27: 불변 이미지와 공급망 검증
+
+배포 manifest는 mutable tag가 아닌 immutable image digest를 사용한다. Release pipeline은 image scan에서 허용되지 않은 취약점을 차단하고 SBOM과 provenance를 생성하며 Cosign으로 서명한다. Signature verification은 credential 노출을 방지하기 위해 CI-only signature verification으로 수행한다.
+
 ---
 
 ## 25. 검증 보고 기준
@@ -1337,5 +1356,8 @@ docs/review/prd-issues.md
 - `/healthz`, `/readyz` 정상
 - Clean environment 재실행 가능
 - README 명령이 실제로 동작
+- Kustomize environment overlay가 external PostgreSQL 및 External Secrets 계약으로 렌더링됨
+- Argo CD가 migration PreSync와 immutable image digest를 사용함
+- image scan, SBOM, provenance, Cosign signing, CI-only signature verification 완료
 - 필수 보안 경계 유지
 - 과도한 오버엔지니어링 없이 이해 가능한 구조 유지

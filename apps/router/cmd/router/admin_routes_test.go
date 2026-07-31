@@ -17,7 +17,7 @@ func TestMountAdmin_routesUISeparately(t *testing.T) {
 	ui := http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.WriteHeader(http.StatusOK)
 	})
-	mountAdmin(router, login, login, ui)
+	mountAdmin(router, adminHandlers{login: login, callback: login, api: login, assets: ui, shell: ui})
 
 	// When
 	uiResponse := httptest.NewRecorder()
@@ -38,7 +38,7 @@ func TestMountAdmin_routesLoginSeparately(t *testing.T) {
 	ui := http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.WriteHeader(http.StatusOK)
 	})
-	mountAdmin(router, login, login, ui)
+	mountAdmin(router, adminHandlers{login: login, callback: login, api: login, assets: ui, shell: ui})
 
 	// When
 	loginResponse := httptest.NewRecorder()
@@ -62,7 +62,7 @@ func TestMountAdmin_routesCallbackSeparately(t *testing.T) {
 	ui := http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.WriteHeader(http.StatusOK)
 	})
-	mountAdmin(router, login, callback, ui)
+	mountAdmin(router, adminHandlers{login: login, callback: callback, api: login, assets: ui, shell: ui})
 
 	// When
 	response := httptest.NewRecorder()
@@ -74,7 +74,7 @@ func TestMountAdmin_routesCallbackSeparately(t *testing.T) {
 	}
 }
 
-func TestMountAdmin_routesAPISeparately(t *testing.T) {
+func TestMountAdmin_routesCanonicalAPISeparately(t *testing.T) {
 	// Given
 	router := chi.NewRouter()
 	api := http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
@@ -83,14 +83,32 @@ func TestMountAdmin_routesAPISeparately(t *testing.T) {
 	ui := http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.WriteHeader(http.StatusOK)
 	})
-	mountAdmin(router, api, api, ui)
+	mountAdmin(router, adminHandlers{login: api, callback: api, api: api, assets: ui, shell: ui})
+
+	// When
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/me", nil))
+
+	// Then
+	if response.Code != http.StatusAccepted {
+		t.Fatalf("expected API status %d, got %d", http.StatusAccepted, response.Code)
+	}
+}
+
+func TestMountAdmin_doesNotRouteLegacyAPI(t *testing.T) {
+	// Given
+	router := chi.NewRouter()
+	api := http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.WriteHeader(http.StatusAccepted)
+	})
+	mountAdmin(router, adminHandlers{login: api, callback: api, api: api, assets: http.NotFoundHandler(), shell: http.NotFoundHandler()})
 
 	// When
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/admin/me", nil))
 
 	// Then
-	if response.Code != http.StatusAccepted {
-		t.Fatalf("expected API status %d, got %d", http.StatusAccepted, response.Code)
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("expected legacy API status %d, got %d", http.StatusNotFound, response.Code)
 	}
 }

@@ -30,7 +30,8 @@ func writeRepositoryProblem(writer http.ResponseWriter, request *http.Request, e
 		writeProblem(writer, request, http.StatusNotFound, "not_found")
 	case errors.Is(err, ErrInvalidRule), errors.Is(err, ErrInvalidPage), errors.Is(err, ErrInvalidRequest):
 		writeProblem(writer, request, http.StatusBadRequest, "invalid_request")
-	case errors.Is(err, rewrite.ErrInvalidTemplate):
+	case errors.Is(err, rewrite.ErrInvalidTemplate), errors.Is(err, rewrite.ErrInvalidRule), errors.Is(err, rewrite.ErrInvalidPath),
+		errors.Is(err, rewrite.ErrForbiddenPath), errors.Is(err, rewrite.ErrInvalidArrayIndex), errors.Is(err, rewrite.ErrMutationConflict):
 		writeProblem(writer, request, http.StatusUnprocessableEntity, "invalid_rewrite_input")
 	default:
 		writeProblem(writer, request, http.StatusInternalServerError, "internal_error")

@@ -10,9 +10,16 @@ mcp-router-route-detail-*.png
 visual-route-detail-*.png
 *.zip
 node_modules/
+infra/local/generated/
 dist/
 coverage/
 bin/
 *.test
 *.tsbuildinfo
 coverage.out
+.integration.*
+.integration-nginx.*
+.argocd-verify.*
+test-results/
+**/test-results/
+/router

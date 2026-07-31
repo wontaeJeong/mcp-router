@@ -38,7 +38,7 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/api/admin/me": {
+  readonly "/api/v1/me": {
     readonly parameters: {
       readonly query?: never;
       readonly header?: never;
@@ -55,7 +55,7 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/api/admin/logout": {
+  readonly "/api/v1/logout": {
     readonly parameters: {
       readonly query?: never;
       readonly header?: never;
@@ -72,7 +72,7 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/api/admin/rewrite-context-schema": {
+  readonly "/api/v1/rewrite-context-schema": {
     readonly parameters: {
       readonly query?: never;
       readonly header?: never;
@@ -89,25 +89,25 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/api/admin/routes": {
+  readonly "/api/v1/mcps": {
     readonly parameters: {
       readonly query?: never;
       readonly header?: never;
       readonly path?: never;
       readonly cookie?: never;
     };
-    /** List MCP routes */
-    readonly get: operations["listRoutes"];
+    /** List MCPs */
+    readonly get: operations["listMCPs"];
     readonly put?: never;
-    /** Create an MCP route */
-    readonly post: operations["createRoute"];
+    /** Create an MCP */
+    readonly post: operations["createMCP"];
     readonly delete?: never;
     readonly options?: never;
     readonly head?: never;
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/api/admin/routes/{id}": {
+  readonly "/api/v1/mcps/{id}": {
     readonly parameters: {
       readonly query?: never;
       readonly header?: never;
@@ -117,18 +117,18 @@ export interface paths {
       readonly cookie?: never;
     };
     /** Get an MCP route */
-    readonly get: operations["getRoute"];
+    readonly get: operations["getMCP"];
     /** Update an MCP route */
-    readonly put: operations["updateRoute"];
+    readonly put: operations["updateMCP"];
     readonly post?: never;
     /** Soft-disable an MCP route */
-    readonly delete: operations["deleteRoute"];
+    readonly delete: operations["deleteMCP"];
     readonly options?: never;
     readonly head?: never;
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/api/admin/routes/{id}/connection-test": {
+  readonly "/api/v1/mcps/{id}/connection-test": {
     readonly parameters: {
       readonly query?: never;
       readonly header?: never;
@@ -147,7 +147,7 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/api/admin/routes/{id}/rewrite-rules": {
+  readonly "/api/v1/mcps/{id}/rewrite-rules": {
     readonly parameters: {
       readonly query?: never;
       readonly header?: never;
@@ -167,13 +167,13 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/api/admin/routes/{id}/rewrite-rules/{ruleId}": {
+  readonly "/api/v1/mcps/{id}/rewrite-rules/{rule_id}": {
     readonly parameters: {
       readonly query?: never;
       readonly header?: never;
       readonly path: {
         readonly id: components["parameters"]["RouteID"];
-        readonly ruleId: components["parameters"]["RuleID"];
+        readonly rule_id: components["parameters"]["RuleID"];
       };
       readonly cookie?: never;
     };
@@ -188,7 +188,7 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/api/admin/routes/{id}/rewrite-preview": {
+  readonly "/api/v1/mcps/{id}/rewrite-preview": {
     readonly parameters: {
       readonly query?: never;
       readonly header?: never;
@@ -207,7 +207,7 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/api/admin/audit-events": {
+  readonly "/api/v1/audit-events": {
     readonly parameters: {
       readonly query?: never;
       readonly header?: never;
@@ -234,19 +234,38 @@ export interface components {
       readonly groups: readonly string[];
       readonly csrfToken: string;
     };
-    readonly Route: components["schemas"]["RouteWrite"] & {
+    readonly MCPName: string;
+    readonly BearerSecret: {
+      readonly bearerToken: string;
+    };
+    readonly HeaderSecret: {
+      readonly headers: {
+        readonly [key: string]: string;
+      };
+    };
+    readonly MCP: {
       /** Format: uuid */
       readonly id: string;
-      readonly upstreamSecret?: never;
+      readonly displayName: string;
+      readonly mcpName: components["schemas"]["MCPName"];
+      readonly description: string;
+      /** Format: uri */
+      readonly upstreamUrl: string;
+      /** @enum {string} */
+      readonly upstreamAuthMode: "none" | "static_bearer" | "static_headers";
+      readonly enabled: boolean;
+      readonly requestTimeoutMs: number;
+      /** Format: int64 */
+      readonly version: number;
       readonly secretConfigured: boolean;
       /** Format: date-time */
       readonly createdAt: string;
       /** Format: date-time */
       readonly updatedAt: string;
     };
-    readonly RouteWrite: {
-      readonly slug: string;
+    readonly MCPWrite: {
       readonly displayName: string;
+      readonly mcpName: components["schemas"]["MCPName"];
       readonly description: string;
       /** Format: uri */
       readonly upstreamUrl: string;
@@ -254,10 +273,8 @@ export interface components {
       readonly upstreamAuthMode: "none" | "static_bearer" | "static_headers";
       /** @description Write-only replacement. Never returned by the API. */
       readonly upstreamSecret?:
-        | string
-        | {
-            readonly [key: string]: string;
-          }
+        | components["schemas"]["BearerSecret"]
+        | components["schemas"]["HeaderSecret"]
         | null;
       /** @default false */
       readonly removeUpstreamSecret: boolean;
@@ -266,11 +283,11 @@ export interface components {
       /** Format: int64 */
       readonly version: number;
     };
-    readonly RoutePage: {
-      readonly items: readonly components["schemas"]["Route"][];
+    readonly MCPPage: {
+      readonly items: readonly components["schemas"]["MCP"][];
       readonly nextCursor?: string | null;
     };
-    readonly RouteUpdateWrite: components["schemas"]["RouteWrite"] & {
+    readonly MCPUpdateWrite: components["schemas"]["MCPWrite"] & {
       /** Format: int64 */
       readonly version?: number;
     };
@@ -301,6 +318,7 @@ export interface components {
         readonly method?: string | null;
         readonly name?: string | null;
       };
+      /** @description replace_body must be the only operation in a rule; an operation cannot mutate a strict descendant of a path deleted earlier in the same rule. */
       readonly operations: readonly components["schemas"]["RewriteOperation"][];
       /** Format: int64 */
       readonly version: number;
@@ -309,7 +327,7 @@ export interface components {
       /** Format: uuid */
       readonly id: string;
       /** Format: uuid */
-      readonly routeId: string;
+      readonly mcpId: string;
       /** Format: date-time */
       readonly createdAt: string;
       /** Format: date-time */
@@ -337,7 +355,9 @@ export interface components {
       readonly before: Record<string, unknown>;
       readonly after: Record<string, unknown>;
       readonly operations: readonly components["schemas"]["RewriteOperation"][];
+      readonly usedClaims: readonly string[];
       readonly warnings: readonly string[];
+      readonly errors: readonly string[];
     };
     readonly RewriteContextSchema: {
       readonly entries: readonly components["schemas"]["RewriteContextSchemaEntry"][];
@@ -425,6 +445,15 @@ export interface components {
     };
     /** @description Unique key or optimistic locking conflict */
     readonly Conflict: {
+      headers: {
+        readonly [name: string]: unknown;
+      };
+      content: {
+        readonly "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
+    /** @description Route or rewrite configuration is invalid */
+    readonly InvalidConfiguration: {
       headers: {
         readonly [name: string]: unknown;
       };
@@ -555,7 +584,7 @@ export interface operations {
       readonly 403: components["responses"]["Forbidden"];
     };
   };
-  readonly listRoutes: {
+  readonly listMCPs: {
     readonly parameters: {
       readonly query?: {
         readonly cursor?: components["parameters"]["Cursor"];
@@ -574,13 +603,15 @@ export interface operations {
           readonly [name: string]: unknown;
         };
         content: {
-          readonly "application/json": components["schemas"]["RoutePage"];
+          readonly "application/json": components["schemas"]["MCPPage"];
         };
       };
+      readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["Forbidden"];
     };
   };
-  readonly createRoute: {
+  readonly createMCP: {
     readonly parameters: {
       readonly query?: never;
       readonly header: {
@@ -591,7 +622,7 @@ export interface operations {
     };
     readonly requestBody: {
       readonly content: {
-        readonly "application/json": components["schemas"]["RouteWrite"];
+        readonly "application/json": components["schemas"]["MCPWrite"];
       };
     };
     readonly responses: {
@@ -601,15 +632,17 @@ export interface operations {
           readonly [name: string]: unknown;
         };
         content: {
-          readonly "application/json": components["schemas"]["Route"];
+          readonly "application/json": components["schemas"]["MCP"];
         };
       };
+      readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["Forbidden"];
       readonly 409: components["responses"]["Conflict"];
+      readonly 422: components["responses"]["InvalidConfiguration"];
     };
   };
-  readonly getRoute: {
+  readonly getMCP: {
     readonly parameters: {
       readonly query?: never;
       readonly header?: never;
@@ -626,14 +659,16 @@ export interface operations {
           readonly [name: string]: unknown;
         };
         content: {
-          readonly "application/json": components["schemas"]["Route"];
+          readonly "application/json": components["schemas"]["MCP"];
         };
       };
+      readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["Forbidden"];
       readonly 404: components["responses"]["NotFound"];
     };
   };
-  readonly updateRoute: {
+  readonly updateMCP: {
     readonly parameters: {
       readonly query?: never;
       readonly header: {
@@ -646,7 +681,7 @@ export interface operations {
     };
     readonly requestBody: {
       readonly content: {
-        readonly "application/json": components["schemas"]["RouteUpdateWrite"];
+        readonly "application/json": components["schemas"]["MCPUpdateWrite"];
       };
     };
     readonly responses: {
@@ -656,15 +691,18 @@ export interface operations {
           readonly [name: string]: unknown;
         };
         content: {
-          readonly "application/json": components["schemas"]["Route"];
+          readonly "application/json": components["schemas"]["MCP"];
         };
       };
+      readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["Forbidden"];
+      readonly 404: components["responses"]["NotFound"];
       readonly 409: components["responses"]["Conflict"];
+      readonly 422: components["responses"]["InvalidConfiguration"];
     };
   };
-  readonly deleteRoute: {
+  readonly deleteMCP: {
     readonly parameters: {
       readonly query: {
         readonly version: components["parameters"]["Version"];
@@ -686,8 +724,10 @@ export interface operations {
         };
         content?: never;
       };
+      readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["Forbidden"];
+      readonly 404: components["responses"]["NotFound"];
       readonly 409: components["responses"]["Conflict"];
     };
   };
@@ -713,6 +753,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ConnectionTestResult"];
         };
       };
+      readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["Forbidden"];
       readonly 404: components["responses"]["NotFound"];
@@ -738,7 +779,9 @@ export interface operations {
           readonly "application/json": readonly components["schemas"]["RewriteRule"][];
         };
       };
+      readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["Forbidden"];
       readonly 404: components["responses"]["NotFound"];
     };
   };
@@ -768,9 +811,12 @@ export interface operations {
           readonly "application/json": components["schemas"]["RewriteRule"];
         };
       };
+      readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["Forbidden"];
       readonly 404: components["responses"]["NotFound"];
+      readonly 409: components["responses"]["Conflict"];
+      readonly 422: components["responses"]["InvalidConfiguration"];
     };
   };
   readonly updateRewriteRule: {
@@ -781,7 +827,7 @@ export interface operations {
       };
       readonly path: {
         readonly id: components["parameters"]["RouteID"];
-        readonly ruleId: components["parameters"]["RuleID"];
+        readonly rule_id: components["parameters"]["RuleID"];
       };
       readonly cookie?: never;
     };
@@ -800,9 +846,12 @@ export interface operations {
           readonly "application/json": components["schemas"]["RewriteRule"];
         };
       };
+      readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["Forbidden"];
+      readonly 404: components["responses"]["NotFound"];
       readonly 409: components["responses"]["Conflict"];
+      readonly 422: components["responses"]["InvalidConfiguration"];
     };
   };
   readonly deleteRewriteRule: {
@@ -815,7 +864,7 @@ export interface operations {
       };
       readonly path: {
         readonly id: components["parameters"]["RouteID"];
-        readonly ruleId: components["parameters"]["RuleID"];
+        readonly rule_id: components["parameters"]["RuleID"];
       };
       readonly cookie?: never;
     };
@@ -828,8 +877,10 @@ export interface operations {
         };
         content?: never;
       };
+      readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["Forbidden"];
+      readonly 404: components["responses"]["NotFound"];
       readonly 409: components["responses"]["Conflict"];
     };
   };
@@ -859,9 +910,11 @@ export interface operations {
           readonly "application/json": components["schemas"]["RewritePreviewResult"];
         };
       };
+      readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["Forbidden"];
       readonly 404: components["responses"]["NotFound"];
+      readonly 422: components["responses"]["InvalidConfiguration"];
     };
   };
   readonly listAuditEvents: {
@@ -886,7 +939,9 @@ export interface operations {
           readonly "application/json": components["schemas"]["AuditEventPage"];
         };
       };
+      readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["Forbidden"];
     };
   };
 }

@@ -103,6 +103,9 @@ func compareRules(left, right RewriteRule) int {
 	if left.Priority > right.Priority {
 		return 1
 	}
+	if order := left.CreatedAt.Compare(right.CreatedAt); order != 0 {
+		return order
+	}
 	if left.ID < right.ID {
 		return -1
 	}

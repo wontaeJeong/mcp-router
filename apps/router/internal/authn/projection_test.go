@@ -45,6 +45,49 @@ func TestOIDCIDTokenValidator_projects_allowlisted_verified_claims(t *testing.T)
 	}
 }
 
+func TestOIDCIDTokenValidator_denies_fixed_rewrite_aliases(t *testing.T) {
+	// Given
+	tests := []struct {
+		name       string
+		denied     string
+		wantEmail  string
+		wantGroups int
+		wantRoles  int
+	}{
+		{name: "email", denied: "email", wantGroups: 2, wantRoles: 2},
+		{name: "groups", denied: "groups", wantEmail: "alice@example.test", wantRoles: 2},
+		{name: "roles", denied: "roles", wantEmail: "alice@example.test", wantGroups: 2},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			fixture := newOIDCFake(t)
+			now := time.Date(2026, time.January, 1, 12, 0, 0, 0, time.UTC)
+			validator := newProjectionValidator(t, fixture, now)
+			validator.config.RewriteAllowedClaims = append(validator.config.RewriteAllowedClaims, test.denied)
+			validator.config.RewriteDeniedClaims = append(validator.config.RewriteDeniedClaims, test.denied)
+			token := fixture.signedToken(t, "primary", map[string]any{
+				"email":        "alice@example.test",
+				"realm_access": map[string]any{"roles": []string{"editor", "operator"}},
+			})
+
+			// When
+			principal, err := validator.Validate(context.Background(), token)
+
+			// Then
+			if err != nil {
+				t.Fatalf("validate token: %v", err)
+			}
+			if principal.Email != test.wantEmail || len(principal.Groups) != test.wantGroups || len(principal.Roles) != test.wantRoles {
+				t.Fatalf("fixed aliases = %#v", principal)
+			}
+			if _, found := principal.Claims[test.denied]; found {
+				t.Fatalf("denied custom claim projected: %#v", principal.Claims)
+			}
+		})
+	}
+}
+
 func TestOIDCIDTokenValidator_does_not_project_claims_when_validation_fails(t *testing.T) {
 	// Given
 	fixture := newOIDCFake(t)

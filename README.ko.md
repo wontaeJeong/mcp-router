@@ -2,75 +2,50 @@
 
 [English](README.md)
 
-MCP Router는 원격 MCP 서버 앞에 배치하는 인증, 라우팅 및 선언적 JSON-RPC 요청 변환 프록시입니다.
+MCP Router는 MCP client를 인증하고 Streamable HTTP 요청을 route하며 Remote MCP server로 전달하기 전에 선언적 JSON-RPC 요청 재작성을 적용합니다.
 
-## 인증 모드
-
-첫 번째 릴리스는 **OIDC ID Token Bearer Mode**(또는 **Pre-Authenticated MCP Mode**)를 사용합니다. 클라이언트는 외부 OIDC Provider에서 `id_token`을 받아 다음과 같이 전송합니다.
-
-```http
-Authorization: Bearer <id_token>
-```
-
-Router는 OIDC Discovery와 JWKS로 이를 검증합니다. 이 프로젝트는 MCP OAuth discovery, authorization, registration 또는 token endpoint를 노출하지 않습니다.
-
-## 저장소 상태
-
-이 커밋은 아키텍처 부트스트랩입니다. 모듈 소유권, 공유 타입, Admin OpenAPI 초안, 초기 PostgreSQL 스키마, 로컬 Compose 토폴로지 및 컴파일 가능한 애플리케이션 셸을 확정합니다. 인증, 프록시, 재작성 실행, Admin 기능 및 완전한 로컬 랩은 병렬 기능 세션에서 의도적으로 구현합니다.
-
-## 빠른 확인
+## 빠른 시작
 
 ```bash
-cp .env.example .env
 make bootstrap
-make check
+make dev
+make seed
+make down
 ```
 
-Router 부트스트랩만 실행하려면 다음을 사용합니다.
+`make dev`는 random local-only secret이 있는 uncommitted `.env`를 만들고 Compose service를 build한 뒤 `make down`을 실행할 때까지 유지합니다. local stack의 published port는 모두 `127.0.0.1`에 bind됩니다. Router는 `http://localhost:8080`, Admin Web은 `http://localhost:8081/admin/`, Mock MCP는 `http://localhost:3000`, Keycloak은 `http://keycloak.localhost:8180`입니다.
+
+container, network, volume, generated environment, temporary gateway를 자체 정리하는 격리된 verification은 다음과 같이 실행합니다.
 
 ```bash
-go run ./apps/router/cmd/router
-curl http://localhost:8080/healthz
+make test-integration
 ```
 
-로컬 셸을 실행하려면 다음을 사용합니다.
+고정된 MCP Inspector 0.22.0으로 `http://127.0.0.1:8080/mock/mcp`를 검증하려면 `make test-inspector`를 실행하세요. 이 disposable acceptance는 initialization, 정확한 tool schema, seed된 identity rewrite, invalid-tool 처리, missing-token 거부를 검증한 뒤 resource를 제거합니다.
 
-```bash
-make local
-```
-
-환경 및 마이그레이션 안내는 `docs/ko/local-development.md`를 참조하세요.
-
-## 공개 엔드포인트 계약
+## 공개 계약
 
 ```text
-ANY /mcp/{slug}
-GET /healthz
-GET /readyz
-GET /admin/login
-GET /admin/oidc/callback
-POST /admin/logout
+POST|GET|DELETE /{mcp_name}/mcp
+GET              /healthz
+GET              /readyz
+GET              /admin/login
+GET              /admin/oidc/callback
+POST             /api/v1/logout
 ```
 
-`/mcp/{slug}`는 MCP 메서드 경로를 합성하지 않고 등록된 업스트림 URL에 직접 매핑됩니다. 누락된 경로는 404를 반환하고 비활성 경로는 503을 반환합니다.
+예를 들어 seed된 Mock MCP route는 `http://localhost:8080/mock/mcp`입니다. route는 MCP method path를 생성하지 않고 저장된 upstream URL에 매핑됩니다. 이전 public 및 Admin API route shape은 alias가 아니며 404를 반환합니다.
 
-## 검증된 identity 재작성
+Admin API의 root는 `/api/v1`입니다. OpenAPI 계약은 [`contracts/openapi/admin.yaml`](contracts/openapi/admin.yaml)에 있습니다. 통합 애플리케이션에서는 Router가 same-origin `/admin/`에서 Admin UI를 제공합니다. Compose의 독립 Admin Web service는 local 내부 service입니다.
 
-Administrator는 route별 선언적 요청 본문 재작성 rule을 구성할 수 있습니다. rule은 인바운드 bearer token을 전달하지 않고 검증된 identity field 또는 명시적으로 allowlist에 넣은 OIDC claim을 JSON-RPC 본문에 주입할 수 있습니다. Admin API는 `GET /api/admin/rewrite-context-schema`에서 안전한 template metadata를 노출합니다. 각 `entries` item은 `key`, `label`, `type`, `description`을 포함하며 claim value, token 또는 policy value는 포함하지 않습니다.
+## 인증 및 재작성
 
-claim projection 설정과 template grammar는 `docs/ko/authentication.md`, rule 실행은 `docs/ko/architecture.md`, 검증된 local E2E 명령은 `docs/ko/local-development.md`를 참조하세요.
+릴리스는 **OIDC ID Token Bearer Mode**, 또는 **Pre-Authenticated MCP Mode**를 사용합니다. client는 외부 OIDC Provider에서 `id_token`을 받은 후 `Authorization: Bearer <id_token>`을 전송합니다. MCP OAuth discovery, authorization, registration, token endpoint는 제공하지 않습니다.
 
-## 병렬 개발
+Administrator는 일치하는 JSON-RPC 요청에 `set`, `delete`, `replace_body` operation을 구성할 수 있습니다. template은 검증된 identity value와 명시적으로 projection된 OIDC claim을 사용할 수 있습니다. Router는 proxy 전에 인바운드 authorization과 identity header를 제거하고, Router가 신뢰하는 identity header와 route 소유 upstream credential만 추가합니다.
 
-이 부트스트랩 커밋에서 시작해 `docs/ko/parallel-development.md`를 따르세요. 네 기능 세션과 최종 통합 세션의 원본 프롬프트는 `mcp-router-opencode-prompts/`에 보존됩니다.
+local 명령은 [`docs/ko/local-development.md`](docs/ko/local-development.md), token 및 claim 규칙은 [`docs/ko/authentication.md`](docs/ko/authentication.md), 요청 처리는 [`docs/ko/architecture.md`](docs/ko/architecture.md), 보안 경계는 [`docs/ko/security-model.md`](docs/ko/security-model.md)를 참조하세요.
 
-## 보안 기준선
+## 배포 문서
 
-- 인바운드 bearer token은 업스트림 MCP 서버에 절대 전달되지 않습니다.
-- 신뢰된 identity header는 Router가 제거 후 재생성합니다.
-- 업스트림 대상은 DNS 및 dial 시점의 SSRF 검사를 거칩니다.
-- Admin secret은 write-only이며 저장 시 암호화됩니다.
-- Admin 인증은 PKCE, state, nonce, 서버 측 세션, CSRF 보호 및 그룹 인가를 사용하는 Authorization Code를 사용합니다.
-- 임의 JavaScript, Lua, jq 및 응답 재작성은 비목표입니다.
-
-전체 신뢰 경계는 `docs/ko/security-model.md`를 참조하세요.
+[`docs/ko/deployment.md`](docs/ko/deployment.md), [`docs/ko/argocd-operations.md`](docs/ko/argocd-operations.md), [`docs/ko/supply-chain.md`](docs/ko/supply-chain.md)는 승인된 delivery contract를 설명합니다. 현재 executable revalidation 기록은 [`docs/review/prd-revalidation-2026-07-15.md`](docs/review/prd-revalidation-2026-07-15.md)에 있습니다.

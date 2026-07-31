@@ -9,7 +9,7 @@ Streamable HTTP와 SSE는 이미 transport, session, cancellation, content negot
 
 ## 결정
 
-`net/http`, `chi`, `httputil.ReverseProxy`를 사용합니다. `/mcp/{slug}`의 모든 method를 저장된 upstream URL로 직접 route합니다. request context, query, method, MCP/session header, status, response header, trailer, chunking 및 SSE flushing을 보존합니다. 인바운드 credential을 제거하고 Router가 신뢰하는 identity 및 configured upstream authentication만 주입합니다.
+`net/http`, `chi`, `httputil.ReverseProxy`를 사용합니다. `/{mcp_name}/mcp`의 모든 method를 저장된 upstream URL로 직접 route합니다. request context, query, method, MCP/session header, status, response header, trailer, chunking 및 SSE flushing을 보존합니다. 인바운드 credential을 제거하고 Router가 신뢰하는 identity 및 configured upstream authentication만 주입합니다.
 
 ## 결과
 

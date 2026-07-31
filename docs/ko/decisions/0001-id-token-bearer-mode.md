@@ -9,7 +9,7 @@ client는 이미 외부 OIDC Provider로 인증하고 ID token을 얻을 수 있
 
 ## 결정
 
-`/mcp/{slug}`에서 `Authorization: Bearer <id_token>`을 수락하고 정확한 issuer OIDC Discovery/JWKS policy로 검증합니다. 검증은 `TokenValidator` 뒤로 격리합니다. 모드 이름은 OIDC ID Token Bearer Mode 또는 Pre-Authenticated MCP Mode입니다.
+`/{mcp_name}/mcp`에서 `Authorization: Bearer <id_token>`을 수락하고 정확한 issuer OIDC Discovery/JWKS policy로 검증합니다. 검증은 `TokenValidator` 뒤로 격리합니다. 모드 이름은 OIDC ID Token Bearer Mode 또는 Pre-Authenticated MCP Mode입니다.
 
 OAuth protected-resource metadata, authorization-server metadata, registration, authorization 또는 token endpoint를 노출하지 않습니다.
 

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -41,8 +42,12 @@ func (handler *HTTPHandler) createRule(writer http.ResponseWriter, request *http
 	routeID := chi.URLParam(request, "id")
 	write, err := decodeRuleWrite(request)
 	write.RouteID = routeID
-	if !validUUID(routeID) || err != nil || validateRuleWrite(write, handler.dependencies.RewriteContext) != nil {
+	if !validUUID(routeID) || err != nil {
 		writeProblem(writer, request, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	if validateRuleWrite(write, handler.dependencies.RewriteContext) != nil {
+		writeProblem(writer, request, http.StatusUnprocessableEntity, "invalid_configuration")
 		return
 	}
 	if _, err := handler.dependencies.Routes.Get(request.Context(), routeID); err != nil {
@@ -70,8 +75,12 @@ func (handler *HTTPHandler) updateRule(writer http.ResponseWriter, request *http
 	routeID, ruleID := chi.URLParam(request, "id"), chi.URLParam(request, "ruleID")
 	write, err := decodeRuleWrite(request)
 	write.ID, write.RouteID = ruleID, routeID
-	if !validUUID(routeID) || !validUUID(ruleID) || err != nil || validateRuleWrite(write, handler.dependencies.RewriteContext) != nil {
+	if !validUUID(routeID) || !validUUID(ruleID) || err != nil {
 		writeProblem(writer, request, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	if validateRuleWrite(write, handler.dependencies.RewriteContext) != nil {
+		writeProblem(writer, request, http.StatusUnprocessableEntity, "invalid_configuration")
 		return
 	}
 	before, err := handler.dependencies.Rules.Get(request.Context(), routeID, ruleID)
@@ -146,7 +155,7 @@ func decodeRuleWrite(request *http.Request) (RewriteRuleWrite, error) {
 	for index, operation := range body.Operations {
 		operations[index] = rewrite.RewriteOperation{Op: operation.Op, Path: operation.Path, Value: operation.Value}
 	}
-	return RewriteRuleWrite{Name: body.Name, Enabled: body.Enabled, Priority: body.Priority, MatchMethod: body.Match.Method, MatchName: body.Match.Name, Operations: operations, Version: body.Version}, nil
+	return RewriteRuleWrite{Name: strings.TrimSpace(body.Name), Enabled: body.Enabled, Priority: body.Priority, MatchMethod: body.Match.Method, MatchName: body.Match.Name, Operations: operations, Version: body.Version}, nil
 }
 
 type operationResponse struct {
@@ -156,7 +165,7 @@ type operationResponse struct {
 }
 type ruleResponse struct {
 	ID         string              `json:"id"`
-	RouteID    string              `json:"routeId"`
+	MCPID      string              `json:"mcpId"`
 	Name       string              `json:"name"`
 	Enabled    bool                `json:"enabled"`
 	Priority   int                 `json:"priority"`
@@ -173,7 +182,7 @@ func mapRule(rule RewriteRule) ruleResponse {
 	for index, operation := range rule.Operations {
 		operations[index] = operationResponse{Op: operation.Op, Path: operation.Path, Value: operation.Value}
 	}
-	return ruleResponse{ID: rule.ID, RouteID: rule.RouteID, Name: rule.Name, Enabled: rule.Enabled, Priority: rule.Priority, Match: ruleMatchRequest{Method: rule.MatchMethod, Name: rule.MatchName}, Operations: operations, Version: rule.Version, CreatedAt: rule.CreatedAt, UpdatedAt: rule.UpdatedAt, UsedClaims: usedClaims(rule.Operations)}
+	return ruleResponse{ID: rule.ID, MCPID: rule.RouteID, Name: rule.Name, Enabled: rule.Enabled, Priority: rule.Priority, Match: ruleMatchRequest{Method: rule.MatchMethod, Name: rule.MatchName}, Operations: operations, Version: rule.Version, CreatedAt: rule.CreatedAt, UpdatedAt: rule.UpdatedAt, UsedClaims: usedClaims(rule.Operations)}
 }
 func mapRules(rules []RewriteRule) []ruleResponse {
 	values := make([]ruleResponse, len(rules))

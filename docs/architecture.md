@@ -2,7 +2,7 @@
 
 ## Purpose
 
-MCP Router is a control plane and data plane for Remote MCP endpoints. The data plane authenticates a pre-issued OIDC ID token, resolves `/mcp/{slug}`, optionally rewrites a JSON-RPC request body, and transparently reverse proxies the HTTP exchange. The control plane provides an OIDC-authenticated Admin API and Web UI backed by PostgreSQL.
+MCP Router is a control plane and data plane for Remote MCP endpoints. The data plane authenticates a pre-issued OIDC ID token, resolves `/{mcp_name}/mcp`, optionally rewrites a JSON-RPC request body, and transparently reverse proxies the HTTP exchange. The control plane provides an OIDC-authenticated Admin API and Web UI backed by PostgreSQL.
 
 ## System context
 
@@ -10,7 +10,7 @@ MCP Router is a control plane and data plane for Remote MCP endpoints. The data 
 MCP client
   | Authorization: Bearer <id_token>
   v
-Router /mcp/{slug}
+Router /{mcp_name}/mcp
   | request id -> header scrub -> token validation -> route lookup
   | -> SSRF policy -> request rewrite -> trusted headers -> upstream auth
   v
@@ -27,7 +27,7 @@ The Router is not an MCP Authorization Server and does not implement MCP OAuth d
 The integration composition root wires this exact order:
 
 1. Generate a request ID and remove every inbound `X-MCP-Router-*` identity header.
-2. Parse `/mcp/{slug}` without adding a path suffix to the stored upstream URL.
+2. Parse `/{mcp_name}/mcp` without adding a path suffix to the stored upstream URL.
 3. Extract and validate the bearer ID token through `authn.TokenValidator`.
 4. Resolve the route. Missing routes return 404; disabled routes return 503.
 5. Parse and validate the upstream URL through the shared `security.UpstreamPolicy`.
@@ -38,15 +38,15 @@ The integration composition root wires this exact order:
 
 ## Declarative request rewrites
 
-Rules apply only to JSON request bodies. A rule matches an exact JSON-RPC `method` and exact `params.name`; either matcher may be `null` to match any value. Enabled matching rules run in deterministic `priority ASC, ID ASC` order. A failed operation rejects the whole rewrite, leaves the original request unchanged, and prevents upstream forwarding.
+Rules apply only to JSON request bodies. A rule matches an exact JSON-RPC `method` and exact `params.name`; either matcher may be `null` to match any value. Enabled matching rules run in deterministic `priority ASC, created_at ASC, ID ASC` order. A failed operation rejects the whole rewrite, leaves the original request unchanged, and prevents upstream forwarding.
 
 Each operation uses an RFC 6901 JSON Pointer `path`. `set` writes a JSON value and creates missing object parents. `delete` removes an object member when it exists, or removes an array item at a valid index. Both operations require a non-root path and may target any part of the JSON body. Pointer tokens use RFC 6901 `~0` and `~1` escaping. Array `-`, empty indexes, leading-zero indexes, and out-of-range indexes are invalid.
 
 `replace_body` is the only root operation. Its `path` must be `""`; its value must be either an object literal or an exact template that resolves to an object. It replaces the complete JSON-RPC body. The resulting request body must fit the configured maximum, 2 MiB by default, as must the inbound body. Responses are never rewritten.
 
-The Admin API provides `GET /api/admin/rewrite-context-schema` for the fixed identity and request keys plus configured non-denied custom claim keys. It requires an Admin session and returns `entries` containing only `key`, `label`, `type`, and `description`. Rule responses may report sorted, deduplicated template keys in `usedClaims`, capped at 32.
+The Admin API provides `GET /api/v1/rewrite-context-schema` for the fixed identity and request keys plus configured non-denied custom claim keys. It requires an Admin session and returns `entries` containing only `key`, `label`, `type`, and `description`. Rule responses may report sorted, deduplicated template keys in `usedClaims`, capped at 32.
 
-`POST /api/admin/routes/{id}/rewrite-preview` requires the existing state-change protections. It accepts an Administrator-supplied sample identity and JSON object body, projects its custom claims through the same configured allow and deny policy as live OIDC requests, and invokes the shared rewrite engine. Its `before`, `after`, `matchedRules`, and operation trace describe only the supplied sample. Preview never receives a bearer token and does not call an upstream server. An unavailable projected claim produces a sanitized HTTP 422 preview error; an equivalent live request is rejected with HTTP 400 before upstream forwarding.
+`POST /api/v1/mcps/{id}/rewrite-preview` requires the existing state-change protections. It accepts an Administrator-supplied sample identity and JSON object body, projects its custom claims through the same configured allow and deny policy as live OIDC requests, and invokes the shared rewrite engine. Its `before`, `after`, `matchedRules`, and operation trace describe only the supplied sample. Preview never receives a bearer token and does not call an upstream server. An unavailable projected claim produces a sanitized HTTP 422 preview error; an equivalent live request is rejected with HTTP 400 before upstream forwarding.
 
 ## Package contracts
 
@@ -81,4 +81,4 @@ The proxy preserves method, query string, request context and cancellation, `Acc
 - Response body rewriting or MCP protocol reimplementation.
 - Arbitrary JavaScript, Lua, jq, or user-provided executable expressions.
 - Local production username/password authentication.
-- Kubernetes, queues, Redis, multi-region high availability, or tool-level policy in the bootstrap.
+- Queues, Redis, multi-region high availability, or tool-level policy.

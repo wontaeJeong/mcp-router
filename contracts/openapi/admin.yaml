@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: MCP Router Admin API
-  version: 0.1.0
-  description: Draft contract for the server-session-authenticated Admin API.
+  version: 1.0.0
+  description: PRD v1 contract for the server-session-authenticated Admin API.
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -42,7 +42,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /api/admin/me:
+  /api/v1/me:
     get:
       summary: Get the current administrator identity
       operationId: getAdminIdentity
@@ -57,7 +57,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /api/admin/logout:
+  /api/v1/logout:
     post:
       summary: End the current administrator session
       operationId: logoutAdmin
@@ -70,7 +70,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /api/admin/rewrite-context-schema:
+  /api/v1/rewrite-context-schema:
     get:
       summary: List safe rewrite template metadata
       operationId: getRewriteContextSchema
@@ -85,10 +85,10 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /api/admin/routes:
+  /api/v1/mcps:
     get:
-      summary: List MCP routes
-      operationId: listRoutes
+      summary: List MCPs
+      operationId: listMCPs
       parameters:
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
@@ -102,12 +102,16 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RoutePage'
+                $ref: '#/components/schemas/MCPPage'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
     post:
-      summary: Create an MCP route
-      operationId: createRoute
+      summary: Create an MCP
+      operationId: createMCP
       parameters:
         - $ref: '#/components/parameters/CSRFToken'
       requestBody:
@@ -115,40 +119,48 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RouteWrite'
+              $ref: '#/components/schemas/MCPWrite'
       responses:
         '201':
           description: Created route
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Route'
+                $ref: '#/components/schemas/MCP'
         '409':
           $ref: '#/components/responses/Conflict'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /api/admin/routes/{id}:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/InvalidConfiguration'
+  /api/v1/mcps/{id}:
     parameters:
       - $ref: '#/components/parameters/RouteID'
     get:
       summary: Get an MCP route
-      operationId: getRoute
+      operationId: getMCP
       responses:
         '200':
           description: Route
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Route'
+                $ref: '#/components/schemas/MCP'
         '404':
           $ref: '#/components/responses/NotFound'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
     put:
       summary: Update an MCP route
-      operationId: updateRoute
+      operationId: updateMCP
       parameters:
         - $ref: '#/components/parameters/CSRFToken'
       requestBody:
@@ -156,23 +168,29 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RouteUpdateWrite'
+              $ref: '#/components/schemas/MCPUpdateWrite'
       responses:
         '200':
           description: Updated route
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Route'
+                $ref: '#/components/schemas/MCP'
         '409':
           $ref: '#/components/responses/Conflict'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/InvalidConfiguration'
     delete:
       summary: Soft-disable an MCP route
-      operationId: deleteRoute
+      operationId: deleteMCP
       parameters:
         - $ref: '#/components/parameters/CSRFToken'
         - $ref: '#/components/parameters/Version'
@@ -185,7 +203,11 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /api/admin/routes/{id}/connection-test:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/mcps/{id}/connection-test:
     parameters:
       - $ref: '#/components/parameters/RouteID'
     post:
@@ -204,9 +226,11 @@ paths:
           $ref: '#/components/responses/NotFound'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /api/admin/routes/{id}/rewrite-rules:
+  /api/v1/mcps/{id}/rewrite-rules:
     parameters:
       - $ref: '#/components/parameters/RouteID'
     get:
@@ -225,6 +249,10 @@ paths:
           $ref: '#/components/responses/NotFound'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
     post:
       summary: Create a rewrite rule
       operationId: createRewriteRule
@@ -249,7 +277,13 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /api/admin/routes/{id}/rewrite-rules/{ruleId}:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/InvalidConfiguration'
+  /api/v1/mcps/{id}/rewrite-rules/{rule_id}:
     parameters:
       - $ref: '#/components/parameters/RouteID'
       - $ref: '#/components/parameters/RuleID'
@@ -277,6 +311,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/InvalidConfiguration'
     delete:
       summary: Delete a rewrite rule
       operationId: deleteRewriteRule
@@ -292,7 +332,11 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /api/admin/routes/{id}/rewrite-preview:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/mcps/{id}/rewrite-preview:
     parameters:
       - $ref: '#/components/parameters/RouteID'
     post:
@@ -317,9 +361,13 @@ paths:
           $ref: '#/components/responses/NotFound'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /api/admin/audit-events:
+        '422':
+          $ref: '#/components/responses/InvalidConfiguration'
+  /api/v1/audit-events:
     get:
       summary: List audit events
       operationId: listAuditEvents
@@ -339,6 +387,10 @@ paths:
                 $ref: '#/components/schemas/AuditEventPage'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 components:
   securitySchemes:
     adminSession:
@@ -373,7 +425,7 @@ components:
         type: string
         format: uuid
     RuleID:
-      name: ruleId
+      name: rule_id
       in: path
       required: true
       schema:
@@ -418,6 +470,12 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    InvalidConfiguration:
+      description: Route or rewrite configuration is invalid
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
   schemas:
     AdminIdentity:
       type: object
@@ -430,26 +488,54 @@ components:
           type: array
           items: { type: string }
         csrfToken: { type: string }
-    Route:
-      allOf:
-        - $ref: '#/components/schemas/RouteWrite'
-        - type: object
-          required: [id, secretConfigured, createdAt, updatedAt]
-          properties:
-            id: { type: string, format: uuid }
-            upstreamSecret: false
-            secretConfigured: { type: boolean }
-            createdAt: { type: string, format: date-time }
-            updatedAt: { type: string, format: date-time }
-    RouteWrite:
+    MCPName:
+      type: string
+      pattern: '^[a-z][a-z0-9-]{0,62}$'
+      not:
+        enum: [admin, api, healthz, readyz, metrics, debug, static, assets, v1, .well-known]
+    BearerSecret:
       type: object
       additionalProperties: false
-      required: [slug, displayName, description, upstreamUrl, upstreamAuthMode, enabled, requestTimeoutMs, version]
+      required: [bearerToken]
       properties:
-        slug:
-          type: string
-          pattern: '^[a-z][a-z0-9-]{1,62}$'
+        bearerToken: { type: string, minLength: 1 }
+    HeaderSecret:
+      type: object
+      additionalProperties: false
+      required: [headers]
+      properties:
+        headers:
+          type: object
+          minProperties: 1
+          additionalProperties: { type: string, minLength: 1 }
+    MCP:
+      type: object
+      additionalProperties: false
+      required: [id, displayName, mcpName, description, upstreamUrl, upstreamAuthMode, enabled, requestTimeoutMs, version, secretConfigured, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
         displayName: { type: string, minLength: 1, maxLength: 200 }
+        mcpName:
+          $ref: '#/components/schemas/MCPName'
+        description: { type: string }
+        upstreamUrl: { type: string, format: uri }
+        upstreamAuthMode:
+          type: string
+          enum: [none, static_bearer, static_headers]
+        enabled: { type: boolean }
+        requestTimeoutMs: { type: integer, minimum: 100, maximum: 300000 }
+        version: { type: integer, format: int64, minimum: 1 }
+        secretConfigured: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    MCPWrite:
+      type: object
+      additionalProperties: false
+      required: [displayName, mcpName, description, upstreamUrl, upstreamAuthMode, enabled, requestTimeoutMs, version]
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 200 }
+        mcpName:
+          $ref: '#/components/schemas/MCPName'
         description: { type: string }
         upstreamUrl: { type: string, format: uri }
         upstreamAuthMode:
@@ -457,11 +543,8 @@ components:
           enum: [none, static_bearer, static_headers]
         upstreamSecret:
           oneOf:
-            - type: string
-              minLength: 1
-            - type: object
-              minProperties: 1
-              additionalProperties: { type: string }
+            - $ref: '#/components/schemas/BearerSecret'
+            - $ref: '#/components/schemas/HeaderSecret'
             - type: 'null'
           writeOnly: true
           description: Write-only replacement. Never returned by the API.
@@ -469,7 +552,7 @@ components:
         enabled: { type: boolean }
         requestTimeoutMs: { type: integer, minimum: 100, maximum: 300000 }
         version: { type: integer, format: int64, minimum: 0 }
-    RoutePage:
+    MCPPage:
       type: object
       additionalProperties: false
       required: [items]
@@ -477,11 +560,11 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/Route'
+            $ref: '#/components/schemas/MCP'
         nextCursor: { type: [string, 'null'] }
-    RouteUpdateWrite:
+    MCPUpdateWrite:
       allOf:
-        - $ref: '#/components/schemas/RouteWrite'
+        - $ref: '#/components/schemas/MCPWrite'
         - type: object
           properties:
             version: { type: integer, format: int64, minimum: 1 }
@@ -516,9 +599,9 @@ components:
       additionalProperties: false
       required: [name, enabled, priority, match, operations, version]
       properties:
-        name: { type: string, minLength: 1, maxLength: 200 }
+        name: { type: string, minLength: 1, maxLength: 200, pattern: '.*\S.*' }
         enabled: { type: boolean }
-        priority: { type: integer }
+        priority: { type: integer, minimum: 0, maximum: 1000000 }
         match:
           type: object
           additionalProperties: false
@@ -528,6 +611,7 @@ components:
         operations:
           type: array
           minItems: 1
+          description: replace_body must be the only operation in a rule; an operation cannot mutate a strict descendant of a path deleted earlier in the same rule.
           items:
             $ref: '#/components/schemas/RewriteOperation'
         version: { type: integer, format: int64, minimum: 0 }
@@ -535,10 +619,10 @@ components:
       allOf:
         - $ref: '#/components/schemas/RewriteRuleWrite'
         - type: object
-          required: [id, routeId, createdAt, updatedAt, usedClaims]
+          required: [id, mcpId, createdAt, updatedAt, usedClaims]
           properties:
             id: { type: string, format: uuid }
-            routeId: { type: string, format: uuid }
+            mcpId: { type: string, format: uuid }
             createdAt: { type: string, format: date-time }
             updatedAt: { type: string, format: date-time }
             usedClaims:
@@ -575,7 +659,7 @@ components:
     RewritePreviewResult:
       type: object
       additionalProperties: false
-      required: [matchedRules, before, after, operations, warnings]
+      required: [matchedRules, before, after, operations, usedClaims, warnings, errors]
       properties:
         matchedRules:
           type: array
@@ -586,7 +670,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RewriteOperation'
+        usedClaims:
+          type: array
+          maxItems: 32
+          items: { type: string }
         warnings:
+          type: array
+          items: { type: string }
+        errors:
           type: array
           items: { type: string }
     RewriteContextSchema:

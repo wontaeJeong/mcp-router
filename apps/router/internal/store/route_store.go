@@ -1,8 +1,8 @@
 package store
 
 import (
-	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -127,11 +127,15 @@ func (store *RouteStore) ResolveBySlug(ctx context.Context, slug string) (routin
 	return route, nil
 }
 
-func (store *RouteStore) encrypt(secret []byte) ([]byte, error) {
-	if len(secret) == 0 || bytes.Equal(bytes.TrimSpace(secret), []byte("null")) {
+func (store *RouteStore) encrypt(secret *admin.UpstreamSecret) ([]byte, error) {
+	if secret == nil {
 		return nil, nil
 	}
-	ciphertext, err := store.cipher.Encrypt(secret)
+	plaintext, err := json.Marshal(secret)
+	if err != nil {
+		return nil, fmt.Errorf("encode route secret: %w", err)
+	}
+	ciphertext, err := store.cipher.Encrypt(plaintext)
 	if err != nil {
 		return nil, fmt.Errorf("encrypt route secret: %w", err)
 	}

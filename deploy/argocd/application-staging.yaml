@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mcp-router-staging
+  namespace: argocd
+spec:
+  project: mcp-router
+  source:
+    repoURL: https://github.com/OWNER/mcp-router.git
+    targetRevision: RELEASE_GIT_SHA
+    path: deploy/kustomize/overlays/staging
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: mcp-router-staging
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false
+      - PruneLast=true

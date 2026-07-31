@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mcp-router-e2e
+  namespace: argocd
+spec:
+  project: mcp-router
+  source:
+    repoURL: git://mcp-router-git.argocd.svc.cluster.local/repository.git
+    targetRevision: E2E_GIT_SHA
+    path: deploy/kustomize/overlays/e2e
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: mcp-router-e2e
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false
+      - PruneLast=true

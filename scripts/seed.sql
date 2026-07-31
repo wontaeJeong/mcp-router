@@ -55,7 +55,7 @@ SELECT
     ]'::jsonb
 FROM mcp_routes
 WHERE slug = 'mock'
-ON CONFLICT (route_id, name) DO UPDATE SET
+ON CONFLICT (route_id, btrim(name)) DO UPDATE SET
     enabled = EXCLUDED.enabled,
     priority = EXCLUDED.priority,
     match_method = EXCLUDED.match_method,

@@ -2,23 +2,35 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"net/http"
 	"net/http/httputil"
-	"net/url"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
-	"mcp-router/apps/router/internal/security"
+	"mcp-router/apps/router/internal/admin"
+	"mcp-router/apps/router/internal/session"
 )
 
-func newAdminUIProxy(ctx context.Context, policy *security.Policy, targetAddress string) (http.Handler, error) {
-	target, err := url.ParseRequestURI(targetAddress)
+const immutableAssetCacheControl = "public, max-age=31536000, immutable"
+
+type adminShellAuthorizer interface {
+	Authorize(context.Context, *http.Request) (session.Authentication, error)
+}
+
+type adminHandlers struct {
+	login    http.Handler
+	callback http.Handler
+	api      http.Handler
+	assets   http.Handler
+	shell    http.Handler
+}
+
+func newAdminUIProxy(ctx context.Context, targetAddress string) (http.Handler, error) {
+	target, policy, err := newAdminUITarget(ctx, targetAddress)
 	if err != nil {
-		return nil, fmt.Errorf("parse admin web URL: %w", err)
-	}
-	if err := policy.ValidateURL(ctx, target); err != nil {
-		return nil, fmt.Errorf("validate admin web URL: %w", err)
+		return nil, err
 	}
 	return &httputil.ReverseProxy{
 		Transport: policy.Transport(),
@@ -33,20 +45,43 @@ func newAdminUIProxy(ctx context.Context, policy *security.Policy, targetAddress
 		ErrorHandler: func(writer http.ResponseWriter, _ *http.Request, _ error) {
 			http.Error(writer, "admin UI unavailable", http.StatusBadGateway)
 		},
+		ModifyResponse: func(response *http.Response) error {
+			if strings.HasPrefix(response.Request.URL.Path, "/admin/assets/") {
+				response.Header.Set("Cache-Control", immutableAssetCacheControl)
+			}
+			return nil
+		},
 	}, nil
 }
 
-func sanitizeAdminUIHeaders(headers http.Header) {
-	headers.Del("Authorization")
-	headers.Del("Cookie")
+func newAdminShellHandler(authorizer adminShellAuthorizer, ui http.Handler) http.Handler {
+	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if _, err := authorizer.Authorize(request.Context(), request); err != nil {
+			writer.Header().Set("Cache-Control", "no-store")
+			if errors.Is(err, session.ErrUnauthenticated) {
+				http.Redirect(writer, request, "/admin/login", http.StatusFound)
+				return
+			}
+			if errors.Is(err, admin.ErrNotAdmin) {
+				http.Error(writer, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+				return
+			}
+			http.Error(writer, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			return
+		}
+		if request.URL.Path == "/admin" {
+			http.Redirect(writer, request, "/admin/", http.StatusMovedPermanently)
+			return
+		}
+		ui.ServeHTTP(writer, request)
+	})
 }
 
-func mountAdmin(router chi.Router, login http.Handler, callback http.Handler, ui http.Handler) {
-	router.Get("/admin", func(writer http.ResponseWriter, request *http.Request) {
-		http.Redirect(writer, request, "/admin/", http.StatusMovedPermanently)
-	})
-	router.Get("/admin/login", login.ServeHTTP)
-	router.Get("/admin/oidc/callback", callback.ServeHTTP)
-	router.Handle("/api/admin/*", login)
-	router.Handle("/admin/*", ui)
+func mountAdmin(router chi.Router, handlers adminHandlers) {
+	router.Get("/admin", handlers.shell.ServeHTTP)
+	router.Get("/admin/login", handlers.login.ServeHTTP)
+	router.Get("/admin/oidc/callback", handlers.callback.ServeHTTP)
+	router.Get("/admin/assets/*", handlers.assets.ServeHTTP)
+	router.Handle("/api/v1/*", handlers.api)
+	router.Get("/admin/*", handlers.shell.ServeHTTP)
 }

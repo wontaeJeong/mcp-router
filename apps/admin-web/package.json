@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "build": "tsc -b && vite build",
+    "check:api": "pnpm generate:api && git diff --exit-code -- src/api/generated.ts",
     "dev": "vite --host 0.0.0.0",
-    "generate:api": "sh -c 'openapi-typescript ../../contracts/openapi/admin.yaml --immutable --empty-objects-unknown -o src/api/generated.ts && biome format --write src/api/generated.ts'",
+    "generate:api": "sh -c 'openapi-typescript ../../contracts/openapi/admin.yaml --immutable --empty-objects-unknown -o src/api/generated.ts && pnpm exec biome format --write src/api/generated.ts'",
     "lint": "cd ../.. && pnpm exec biome check apps/admin-web",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

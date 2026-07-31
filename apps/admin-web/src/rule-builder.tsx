@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { type AdminIdentity, adminApi } from "./api";
+import { type AdminIdentity, adminApi, type RewriteRuleWrite } from "./api";
 import {
   initialOperation,
   type OperationDraft,
   operationFromDraft,
   RuleOperation,
 } from "./rule-operation";
+import { validateRuleWrite } from "./rule-validation";
 import { Button, DataState, ErrorMessage, Panel } from "./ui";
 
 export function RuleBuilder({
@@ -19,7 +20,7 @@ export function RuleBuilder({
 }) {
   const cache = useQueryClient();
   const [name, setName] = useState("Identity context");
-  const [priority, setPriority] = useState(100);
+  const [priority, setPriority] = useState("100");
   const [method, setMethod] = useState("");
   const [parameterName, setParameterName] = useState("");
   const [operations, setOperations] = useState<readonly OperationDraft[]>([
@@ -32,32 +33,36 @@ export function RuleBuilder({
     retry: false,
   });
   const create = useMutation({
-    mutationFn: () =>
-      adminApi.createRule(
-        routeId,
-        {
-          name,
-          enabled: true,
-          priority,
-          match: { method: method || null, name: parameterName || null },
-          operations: operations.map(operationFromDraft),
-          version: 0,
-        },
-        identity.csrfToken,
-      ),
+    mutationFn: (input: RewriteRuleWrite) =>
+      adminApi.createRule(routeId, input, identity.csrfToken),
     onSuccess: () => cache.invalidateQueries({ queryKey: ["rules", routeId] }),
   });
-  const updateOperation = (id: string, patch: Partial<OperationDraft>) =>
+  const updateOperation = (id: string, patch: Partial<OperationDraft>) => {
+    setValidationError(null);
     setOperations((current) =>
       current.map((operation) =>
         operation.id === id ? { ...operation, ...patch } : operation,
       ),
     );
+  };
   const submit = () => {
     try {
-      operations.map(operationFromDraft);
+      const result = validateRuleWrite({
+        name,
+        enabled: true,
+        priority: Number(priority),
+        match: { method: method || null, name: parameterName || null },
+        operations: operations.map((operation) =>
+          operationFromDraft(operation, schema.data?.entries ?? []),
+        ),
+        version: 0,
+      });
+      if (!result.success) {
+        setValidationError(result.error.issues[0]?.message ?? "Invalid rule");
+        return;
+      }
       setValidationError(null);
-      create.mutate();
+      create.mutate(result.data);
     } catch (error) {
       setValidationError(
         error instanceof Error ? error.message : "Invalid operation",
@@ -79,7 +84,7 @@ export function RuleBuilder({
           <input
             type="number"
             value={priority}
-            onChange={(event) => setPriority(event.target.valueAsNumber)}
+            onChange={(event) => setPriority(event.target.value)}
           />
         </label>
         <label>
@@ -133,11 +138,7 @@ export function RuleBuilder({
         >
           Add operation
         </Button>
-        <Button
-          kind="primary"
-          disabled={create.isPending || name.trim() === ""}
-          onClick={submit}
-        >
+        <Button kind="primary" disabled={create.isPending} onClick={submit}>
           Create rule
         </Button>
       </div>

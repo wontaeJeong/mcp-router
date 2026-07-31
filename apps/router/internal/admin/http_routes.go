@@ -30,8 +30,12 @@ func (handler *HTTPHandler) createRoute(writer http.ResponseWriter, request *htt
 		return
 	}
 	write, err := decodeRouteWrite(request)
-	if err != nil || validateRouteWrite(write, true) != nil {
+	if err != nil {
 		writeProblem(writer, request, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	if validateRouteWrite(write, true) != nil {
+		writeProblem(writer, request, http.StatusUnprocessableEntity, "invalid_configuration")
 		return
 	}
 	route, err := handler.dependencies.Routes.Create(request.Context(), write)
@@ -73,8 +77,12 @@ func (handler *HTTPHandler) updateRoute(writer http.ResponseWriter, request *htt
 	id := chi.URLParam(request, "id")
 	write, err := decodeRouteWrite(request)
 	write.ID = id
-	if !validUUID(id) || err != nil || validateRouteWrite(write, false) != nil {
+	if !validUUID(id) || err != nil {
 		writeProblem(writer, request, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	if validateRouteWrite(write, false) != nil {
+		writeProblem(writer, request, http.StatusUnprocessableEntity, "invalid_configuration")
 		return
 	}
 	before, err := handler.dependencies.Routes.Get(request.Context(), id)

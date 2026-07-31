@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 
-script_dir=$(CDPATH= cd "$(dirname "$0")" && pwd)
+script_dir=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 
 "$script_dir/migrate.sh" up
 printf '%s\n' 'seeding local mock route and rewrite rule' >&2

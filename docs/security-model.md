@@ -35,7 +35,7 @@ Audit before/after documents are allowlist projections. Redaction occurs before 
 
 ## Rewrite data boundary
 
-Rewrite templates receive verified fixed identity values and the configured projection of OIDC claims, not raw token claims. Custom claims are deny-overrides-allow and `OIDC_REWRITE_ALLOW_ALL_CLAIMS=true` is restricted to `MCP_ROUTER_LOCAL_PROFILE=true`. `GET /api/admin/rewrite-context-schema` requires an Admin session and publishes metadata only.
+Rewrite templates receive verified fixed identity values and the configured projection of OIDC claims, not raw token claims. Custom claims are deny-overrides-allow and `OIDC_REWRITE_ALLOW_ALL_CLAIMS=true` is restricted to `MCP_ROUTER_LOCAL_PROFILE=true`. `GET /api/v1/rewrite-context-schema` requires an Admin session and publishes metadata only.
 
 Preview input is Administrator-supplied sample data, not an authenticated MCP principal. The Router projects the sample through the same custom-claim policy before previewing. Preview output and audit records must not be treated as a source for token, cookie, session, full-claim, or full JSON-RPC-argument disclosure. Failed live template expansion stops forwarding; the upstream receives no request.
 

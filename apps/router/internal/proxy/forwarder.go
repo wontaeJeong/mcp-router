@@ -178,6 +178,7 @@ func applyCredentials(headers http.Header, mode routing.UpstreamAuthMode, creden
 		headers.Set("Authorization", "Bearer "+credentials.BearerToken)
 	case routing.UpstreamAuthStaticHeaders:
 		for name, values := range credentials.Headers {
+			headers.Del(name)
 			for _, value := range values {
 				headers.Add(name, value)
 			}
@@ -187,10 +188,10 @@ func applyCredentials(headers http.Header, mode routing.UpstreamAuthMode, creden
 
 func requestWithTimeout(ctx context.Context, request Request) (*http.Request, context.CancelFunc) {
 	if request.Route.RequestTimeout <= 0 {
-		return request.HTTPRequest.WithContext(ctx), nil
+		return request.HTTPRequest.Clone(ctx), nil
 	}
 	timed, cancel := context.WithTimeout(ctx, request.Route.RequestTimeout)
-	return request.HTTPRequest.WithContext(timed), cancel
+	return request.HTTPRequest.Clone(timed), cancel
 }
 
 func isJSON(contentType string) bool {
